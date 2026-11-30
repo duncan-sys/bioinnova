@@ -986,7 +986,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 185;
+const APP_VERSION = 186;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -1402,7 +1402,9 @@ function metaFila(com,anio){ return getMetas().find(f=>String(f.comercial||'')==
 // La facturación lleva IVA; el EERR y el análisis del Directorio van en neto.
 function mtNeto(v){ const iva=(getCostCfg().iva!=null?Number(getCostCfg().iva):0.10); return Math.round((Number(v)||0)/(1+iva)); }
 
-let _mtMes='', _mtVista='mes', _mtAnio=0, _mtAnioCom='';
+let _mtMes='', _mtVista='mes', _mtAnio=0, _mtAnioCom='', _mtDetYm='';
+// Vista Año: elegir el mes del detalle por cliente (tocando la fila o desde el selector del detalle).
+function mtDetMes(ym){ _mtDetYm=ym||''; renderMetas(); const c=gs('mtDetCard'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); }
 function mtSetMes(ym){ _mtMes=ym||''; renderMetas(); }
 function mtSetVista(v){ _mtVista=v; renderMetas(); }
 // El mismo selector sirve de mes (vistas Del mes / Acumulado) o de año (vista Año).
@@ -1546,10 +1548,13 @@ function renderMetasAnio(){
   const th='padding:6px 5px;font-size:10px;color:var(--gray-500);text-align:right;border-bottom:1px solid var(--gray-200)';
   const td='padding:6px 5px;text-align:right;border-bottom:1px solid var(--gray-100)';
   const filas=[];
+  // Mes del detalle por cliente: el elegido, o el mes en curso / diciembre si el año ya pasó.
+  const ymHoy=String(hoy()).slice(0,7);
+  if(!_mtDetYm || _mtDetYm.slice(0,4)!==String(anio) || _mtDetYm>ymHoy) _mtDetYm = String(anio)===ymHoy.slice(0,4) ? ymHoy : (String(anio)<ymHoy.slice(0,4) ? anio+'-12' : '');
   d.meses.forEach((x,i)=>{
-    const act=x.estado==='actual', fut=x.estado==='futuro';
-    filas.push(`<tr style="${act?'background:#f0f7ff;':''}${fut?'color:var(--gray-400);':''}">
-      <td style="${td};text-align:left;font-weight:${act?'700':'500'}">${MESES_AB[x.m-1]}${act?' <span style="font-size:9px;color:var(--blue)">en curso</span>':''}</td>
+    const act=x.estado==='actual', fut=x.estado==='futuro', sel=x.ym===_mtDetYm;
+    filas.push(`<tr style="${sel?'background:#e8f5e9;box-shadow:inset 3px 0 0 var(--green);':(act?'background:#f0f7ff;':'')}${fut?'color:var(--gray-400);':'cursor:pointer;'}"${fut?'':` onclick="mtDetMes('${x.ym}')"`}>
+      <td style="${td};text-align:left;font-weight:${act||sel?'700':'500'}">${MESES_AB[x.m-1]}${act?' <span style="font-size:9px;color:var(--blue)">en curso</span>':''}${fut?'':' <span style="color:var(--gray-300);font-size:10px">›</span>'}</td>
       <td style="${td}">${x.meta>0?_mtM(x.meta):'—'}</td>
       <td style="${td};font-weight:600">${fut?'':_mtM(x.fact)}</td>
       <td style="${td};font-weight:700;color:${fut?'inherit':_mtColor(x.pct)}">${fut?'':_mtPc(x.pct)}</td>
@@ -1563,8 +1568,8 @@ function renderMetasAnio(){
       <tbody>${filas.join('')}</tbody>
       <tfoot><tr style="font-weight:800"><td style="${td};text-align:left">Año</td><td style="${td}">${_mtM(d.metaAnual)}</td><td style="${td}">${futuro?'':_mtM(y.fact)}</td><td style="${td}"></td><td style="${td};color:${_mtColor(y.pct)}">${_mtPc(y.pct)}</td></tr></tfoot>
     </table></div>
-    <div style="font-size:10px;color:var(--gray-400);padding:8px 12px">Facturación con IVA a nombre del comercial. % acum. = facturado acumulado ÷ meta acumulada${desdeLbl}. La meta de cada mes sigue la estacionalidad del negocio.</div></div>`;
-  gs('mtAnio').innerHTML=cab+tabla+(typeof reuCardHtml==='function'?reuCardHtml(com):'');
+    <div style="font-size:10px;color:var(--gray-400);padding:8px 12px">Facturación con IVA a nombre del comercial. % acum. = facturado acumulado ÷ meta acumulada${desdeLbl}. La meta de cada mes sigue la estacionalidad del negocio. <b>Tocá un mes para ver el detalle por cliente.</b></div></div>`;
+  gs('mtAnio').innerHTML=cab+tabla+(typeof cartDetalleMesHtml==='function'&&_mtDetYm?cartDetalleMesHtml(com,_mtDetYm):'')+(typeof reuCardHtml==='function'?reuCardHtml(com):'');
 }
 
 // Hoja A4 para la reunión mensual con cada comercial: el año mes a mes, espacio
@@ -5871,6 +5876,7 @@ if(!navigator.onLine) pintarConexion();
 <script src="js/mitablero.js"></script>
 <script src="js/comentarios.js"></script>
 <script src="js/reuniones.js"></script>
+<script src="js/cartera.js"></script>
 <script src="js/juego.js"></script>
 <script src="js/directorio.js"></script>
 <script src="js/conteo.js"></script>

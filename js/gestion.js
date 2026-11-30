@@ -102,7 +102,7 @@ function gsRenderGestion(){
   const yo=cmYo(); const el=gs('sGestionBody'); if(!el) return;
   let cuerpo='';
   if(_gst.tab==='clientes'){
-    cuerpo=`<button class="btn btn-sec btn-block" style="margin-bottom:8px" onclick="cmNuevoClienteFicha()">＋ Cliente nuevo</button>`+gsCliLista(yo,_gst.q,_gst.filtro,'gsSetFiltro','gsBuscar',false);
+    cuerpo=`<div class="row2" style="margin-bottom:8px"><button class="btn btn-primary" onclick="cartAgregarModal()">＋ Agregar a mi cartera</button><button class="btn btn-sec" onclick="cmNuevoClienteFicha()">＋ Cliente nuevo</button></div>`+gsCliLista(yo,_gst.q,_gst.filtro,'gsSetFiltro','gsBuscar',false);
   } else if(_gst.tab==='desempeno'){
     let meta=''; try{ const ym=hoy().slice(0,7); const f=rankingMes(getVentas(),getMetas(),ym,_finComDe,finGs).find(x=>cmMismo(x.comercial,yo)); if(f){ const pv=_mtVista; _mtVista='mes'; meta=_mtMiCardHtml(f,ym,ymParse(ym),''); _mtVista=pv; } }catch(e){}
     cuerpo=(meta||'<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">Todavía no tenés meta cargada para este mes.</div></div>')+'<div id="gsPerf"></div>';

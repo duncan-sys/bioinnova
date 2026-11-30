@@ -55,6 +55,7 @@ function pushPricingCfg(){}
 
 <script src="js/costeo.js"></script>
 <script src="js/metas.js"></script>
+<script src="js/cartera.js"></script>
 <script src="js/comercial.js"></script>
 <script src="js/gestion.js"></script>
 <script src="js/mitablero.js"></script>
@@ -675,6 +676,42 @@ test('anioComercial: el acumulado arranca en el primer mes con meta del comercia
   const d = anioComercial(_AV,m,'Ana',2027,'2027-11',_cmp,_gs);
   eq(d.desde,10); eq(d.meses[0].pctAcum,null,'enero no entra en el acumulado');
   eq(d.ytd.meta,200e6,'octubre y noviembre');
+});
+
+// ── Cartera del vendedor y detalle del mes por cliente ──
+const _CC = [ { id:'c1', nombre:'Estancia Uno', comercial:'Ana', estado:'Activo' }, { id:'c2', nombre:'Estancia Dos', comercial:'Ana', estado:'Activo' },
+  { id:'c3', nombre:'Estancia Tres', comercial:'Ana', estado:'Perdido' }, { id:'c4', nombre:'Ajeno', comercial:'Otro', estado:'Activo' } ];
+const _CV = [ { id:'v1', fecha:'2027-03-05', comercial:'Ana', cliente_id:'c1', cliente:'Estancia Uno', factura:'001-1', monto:100e6 },
+  { id:'v2', fecha:'2027-03-20', comercial:'Ana', cliente_id:'c1', cliente:'Estancia Uno', factura:'001-2', monto:50e6 },
+  { id:'v3', fecha:'2027-03-10', comercial:'Ana', cliente_id:'c4', cliente:'Ajeno', factura:'001-3', monto:300e6 },
+  { id:'v4', fecha:'2027-01-15', comercial:'Ana', cliente_id:'c2', cliente:'Estancia Dos', factura:'001-0', monto:80e6 },
+  { id:'v5', fecha:'2027-03-11', comercial:'Ana', cliente:'Cliente Suelto', factura:'001-4', monto:20e6 } ];
+test('cartVentasMes agrupa por cliente, con sus facturas, de mayor a menor', ()=>{
+  const r=cartVentasMes(_CV,'Ana','2027-03',_cmp,_gs);
+  eq(r.length,3); eq(r[0].nombre,'Ajeno'); eq(r[1].total,150e6); eq(r[1].facturas.length,2); eq(r[2].nombre,'Cliente Suelto','sin ficha: agrupa por nombre');
+});
+test('cartSinVentaMes: cartera activa sin compra en el mes, con su última compra', ()=>{
+  const s=cartSinVentaMes(_CC,_CV,'Ana','2027-03');
+  eq(s.length,1,'c1 compró, c3 está perdido, c4 es de otro'); eq(s[0].c.id,'c2'); eq(s[0].ultCompra.fecha,'2027-01-15'); eq(s[0].ultCompra.monto,80e6);
+});
+test('cartEstado: semáforo por contacto y por compra', ()=>{
+  const cfg={}; const c2=_CC[1];
+  eq(cartEstado(_CC[0],'2027-03-01',_CV,'2027-03-25',cfg,_gs).nivel,'verde','compró este mes');
+  eq(cartEstado(c2,'2027-02-05',_CV,'2027-02-10',cfg,_gs).nivel,'verde','contacto reciente y compra hace 26 días');
+});
+test('cartEstado: compra vencida pone rojo aunque el contacto sea reciente', ()=>{
+  const e=cartEstado(_CC[1],'2027-04-20',_CV,'2027-04-25',{},_gs);   // 100 días sin comprar
+  eq(e.nivel,'rojo'); eq(/sin comprar/.test(e.motivo),true);
+});
+test('cartEstado: amarillo y rojo por días sin contacto, y nunca contactado', ()=>{
+  const sinVentas=[];
+  eq(cartEstado(_CC[1],'2027-03-01',sinVentas,'2027-04-05',{},_gs).nivel,'amarillo','35 días');
+  eq(cartEstado(_CC[1],'2027-02-01',sinVentas,'2027-04-05',{},_gs).nivel,'rojo','63 días');
+  eq(cartEstado(_CC[1],'',sinVentas,'2027-04-05',{},_gs).motivo,'nunca contactado');
+  eq(cartEstado(_CC[1],'2027-03-01',sinVentas,'2027-04-05',{cart_cont_am:40},_gs).nivel,'verde','umbral configurable');
+});
+test('cartUltimaCompra respeta la fecha tope', ()=>{
+  eq(cartUltimaCompra(_CV,_CC[0],'2027-03-10',_gs).fecha,'2027-03-05'); eq(cartUltimaCompra(_CV,_CC[0],'2027-02-28',_gs),null);
 });
 
 // ── Reuniones mensuales ──
