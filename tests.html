@@ -677,6 +677,25 @@ test('anioComercial: el acumulado arranca en el primer mes con meta del comercia
   eq(d.ytd.meta,200e6,'octubre y noviembre');
 });
 
+// ── Reuniones mensuales ──
+const _RE = [
+  { id:'r1', comercial:'Ana', mes:'2027-01', compromisos:[{t:'Visitar 5 grandes',estado:'cumplido'},{t:'Cerrar cotiz X',estado:'no'}] },
+  { id:'r2', comercial:'Ana', mes:'2027-02', compromisos:[{t:'A',estado:'pendiente'},{t:'B',estado:'cumplido'},{t:'  ',estado:'pendiente'}] },
+  { id:'r3', comercial:'Otro', mes:'2027-03', compromisos:[] } ];
+test('reuUltima: la reunión más nueva del comercial, y la anterior a un mes', ()=>{
+  eq(reuUltima(_RE,'Ana').id,'r2'); eq(reuUltima(_RE,'Ana',null,'2027-02').id,'r1','antes de febrero');
+  eq(reuUltima(_RE,'Nadie'),null);
+  eq(reuUltima(_RE,'ana',(a,b)=>String(a).toLowerCase()===String(b).toLowerCase()).id,'r2','con comparación tolerante');
+});
+test('reuResumen cuenta cumplidos, no cumplidos y pendientes (ignora líneas vacías)', ()=>{
+  const s=reuResumen(_RE[1]); eq(s.total,2); eq(s.cumplidos,1); eq(s.pendientes,1); eq(s.no,0);
+  eq(reuResumen(null).total,0);
+});
+test('reuCompromisosDeTexto: una línea por compromiso y conserva el estado de los que siguen', ()=>{
+  const c=reuCompromisosDeTexto('- Visitar 5 grandes\n\n2) Llamar a Pérez\n', [{t:'Visitar 5 grandes',estado:'cumplido'}]);
+  eq(c.length,2); eq(c[0].t,'Visitar 5 grandes'); eq(c[0].estado,'cumplido'); eq(c[1].t,'Llamar a Pérez'); eq(c[1].estado,'pendiente');
+}, 'editar el texto no debe borrar lo que ya se marcó como cumplido');
+
 test('anioComercial: sin meta cargada', ()=>{
   const d = anioComercial(_AV,[],'Ana',2027,'2027-03',_cmp,_gs);
   eq(d.hayMeta,false); eq(d.meses[0].pct,null);

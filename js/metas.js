@@ -216,6 +216,29 @@ function anioComercial(ventas, metasFilas, comercial, anio, hastaYm, cmp, gs){
     falta, mesesRestantes: restantes, porMes: restantes > 0 ? Math.round(falta / restantes) : falta };
 }
 
+// ── Reuniones mensuales (registro de compromisos) ──
+// La última reunión de un comercial (por mes; a igual mes, la más nueva).
+// mismo(a,b) compara nombres tolerando tildes/mayúsculas (cmMismo en la app).
+function reuUltima(reuniones, comercial, mismo, antesDe){
+  const eq = mismo || ((a, b) => String(a || '') === String(b || ''));
+  const l = (reuniones || []).filter(r => eq(r.comercial, comercial) && (!antesDe || String(r.mes || '') < String(antesDe)));
+  l.sort((a, b) => String(b.mes || '').localeCompare(String(a.mes || '')) || String(b.ts || '').localeCompare(String(a.ts || '')));
+  return l[0] || null;
+}
+// Cuántos compromisos de una reunión se cumplieron, no se cumplieron o siguen abiertos.
+function reuResumen(reunion){
+  const c = (reunion && Array.isArray(reunion.compromisos)) ? reunion.compromisos.filter(x => x && String(x.t || '').trim()) : [];
+  const n = e => c.filter(x => (x.estado || 'pendiente') === e).length;
+  return { total: c.length, cumplidos: n('cumplido'), no: n('no'), pendientes: n('pendiente') };
+}
+// Texto de un textarea (una línea por compromiso) → lista, conservando el estado
+// de los compromisos que ya existían con el mismo texto.
+function reuCompromisosDeTexto(txt, previos){
+  const est = {}; (previos || []).forEach(x => { if(x && x.t) est[String(x.t).trim()] = x.estado || 'pendiente'; });
+  return String(txt || '').split(/\r?\n/).map(s => s.replace(/^[-•*\d.)\s]+/, '').trim()).filter(Boolean)
+    .map(t => ({ t, estado: est[t] || 'pendiente' }));
+}
+
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { META_IDX, primerMesConMeta, metaId, metaIdx, ymParse, ymDe, ymSuma, metaRepartirAnual, facturadoMes, nivelDesest, sugerirMetaAnual, metaDelMes, cumplimientoPct, rankingMes, acumuladoAnio, proyeccionCierre, anioComercial };
+  module.exports = { META_IDX, primerMesConMeta, metaId, metaIdx, ymParse, ymDe, ymSuma, metaRepartirAnual, facturadoMes, nivelDesest, sugerirMetaAnual, metaDelMes, cumplimientoPct, rankingMes, acumuladoAnio, proyeccionCierre, anioComercial, reuUltima, reuResumen, reuCompromisosDeTexto };
 }

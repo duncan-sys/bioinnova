@@ -95,6 +95,7 @@ function mtbHtml(nombre, propio){
     </div></div>
     ${meta||`<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">${propio?'Todavía no tenés':'Todavía no tiene'} meta cargada para este mes.</div></div>`}
     ${typeof mtAnioTiraHtml==='function'?mtAnioTiraHtml(nombre,propio):''}
+    ${typeof reuTableroHtml==='function'?reuTableroHtml(nombre,propio):''}
     <div class="card"><div class="card-h"><span>🎯 El mes, de contacto a venta</span></div><div class="card-b" style="display:flex;gap:4px">
       ${paso('clientes contactados',e.contactados)}${flecha}${paso('cotizaciones',e.cotSol)}${flecha}${paso('presentadas',e.cotPres)}${flecha}${paso('clientes con venta',e.conVenta,e.ventas?finGsFmt(e.ventas):'')}
     </div></div>

@@ -986,7 +986,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 184;
+const APP_VERSION = 185;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -1564,7 +1564,7 @@ function renderMetasAnio(){
       <tfoot><tr style="font-weight:800"><td style="${td};text-align:left">Año</td><td style="${td}">${_mtM(d.metaAnual)}</td><td style="${td}">${futuro?'':_mtM(y.fact)}</td><td style="${td}"></td><td style="${td};color:${_mtColor(y.pct)}">${_mtPc(y.pct)}</td></tr></tfoot>
     </table></div>
     <div style="font-size:10px;color:var(--gray-400);padding:8px 12px">Facturación con IVA a nombre del comercial. % acum. = facturado acumulado ÷ meta acumulada${desdeLbl}. La meta de cada mes sigue la estacionalidad del negocio.</div></div>`;
-  gs('mtAnio').innerHTML=cab+tabla;
+  gs('mtAnio').innerHTML=cab+tabla+(typeof reuCardHtml==='function'?reuCardHtml(com):'');
 }
 
 // Hoja A4 para la reunión mensual con cada comercial: el año mes a mes, espacio
@@ -1582,6 +1582,17 @@ function mtHojaReunion(){
     if(i%3===2){ const q=d.trimestres[(i-2)/3]; filas.push(`<tr class="tri"><td>${q.q}º trimestre</td><td class="r">${q.meta>0?nf(q.meta):'—'}</td><td class="r">${q.fact==null?'':nf(q.fact)}</td><td class="r">${q.fact==null||q.meta<=0?'':nf(q.fact-d.meses.slice(i-2,i+1).filter(z=>z.fact!=null).reduce((a,z)=>a+z.meta,0))}</td><td class="r" style="color:${col(q.pct)}">${q.fact==null?'':_mtPc(q.pct)}</td><td></td><td></td><td></td></tr>`); }
   });
   const lineas=n=>Array.from({length:n},()=>'<div class="ln"></div>').join('');
+  // Registro de reuniones: los compromisos de la anterior con su estado, y si la de
+  // este mes ya está cargada, lo conversado y los compromisos en vez de líneas en blanco.
+  const ymH=String(hoy()).slice(0,7);
+  const reus=typeof getReuniones==='function'?getReuniones():[];
+  const rAct=reus.find(r=>r.mes===ymH && (typeof cmMismo==='function'?cmMismo(r.comercial,com):r.comercial===com))||null;
+  const rAnt=typeof reuUltima==='function'?reuUltima(reus,com,typeof cmMismo==='function'?cmMismo:null,ymH):null;
+  const estTxt={cumplido:['✔ Cumplido','#067647'],no:['✘ No cumplido','#b42318'],pendiente:['⏳ Pendiente','#b54708']};
+  const antHtml = rAnt && reuResumen(rAnt).total ? `<div class="tt">Compromisos de la reunión de ${esc(finMesLbl(rAnt.mes))}</div>
+    <table>${rAnt.compromisos.filter(x=>String(x.t||'').trim()).map(x=>{ const e=estTxt[x.estado]||estTxt.pendiente; return `<tr><td>${esc(x.t)}</td><td class="r b" style="color:${e[1]};width:95px">${e[0]}</td></tr>`; }).join('')}</table>` : '';
+  const convHtml = rAct && rAct.conversado ? `<div style="white-space:pre-wrap;border:1px solid #d0d5dd;border-radius:6px;padding:6px 8px;min-height:40px">${esc(rAct.conversado)}</div>` : lineas(4);
+  const compHtml = rAct && rAct.compromisos.length ? `<ol style="margin:4px 0 0 16px;padding:0">${rAct.compromisos.map(x=>`<li style="padding:2px 0">${esc(x.t)}</li>`).join('')}</ol>` : lineas(4);
   const logo=location.origin+location.pathname.replace(/[^/]*$/,'')+'logo.jpg';
   const w=window.open('','_blank');
   if(!w){ showToast('El navegador bloqueó la ventana'); return; }
@@ -1613,8 +1624,9 @@ function mtHojaReunion(){
     <table><thead><tr><th>Mes</th><th>Meta</th><th>Facturado</th><th>Diferencia</th><th>% mes</th><th>Meta acum.</th><th>Fact. acum.</th><th>% acum.</th></tr></thead>
       <tbody>${filas.join('')}<tr class="tot"><td>Año ${anio}</td><td class="r">${nf(d.metaAnual)}</td><td class="r">${futuro?'':nf(y.fact)}</td><td></td><td></td><td class="r">${nf(y.meta)}</td><td class="r">${nf(y.fact)}</td><td class="r" style="color:${col(y.pct)}">${_mtPc(y.pct)}</td></tr></tbody></table>
     <div class="pie">Guaraníes, facturación con IVA a nombre del comercial registrada en la app. La meta de cada mes sigue la estacionalidad del negocio.</div>
-    <div class="tt">Lo conversado</div>${lineas(4)}
-    <div class="tt">Compromisos para el próximo mes</div>${lineas(4)}
+    ${antHtml}
+    <div class="tt">Lo conversado</div>${convHtml}
+    <div class="tt">Compromisos para el próximo mes</div>${compHtml}
     <div class="fir"><div>${esc(_finComLbl(com))}</div><div>Por BioInnova S.A.</div></div>
     <script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script>
   </body></html>`);
@@ -5858,6 +5870,7 @@ if(!navigator.onLine) pintarConexion();
 <script src="js/gestion.js"></script>
 <script src="js/mitablero.js"></script>
 <script src="js/comentarios.js"></script>
+<script src="js/reuniones.js"></script>
 <script src="js/juego.js"></script>
 <script src="js/directorio.js"></script>
 <script src="js/conteo.js"></script>
