@@ -728,7 +728,7 @@ test('cmCierreFalta no exige cerrar semanas anteriores al arranque de la exigenc
 
 // ── Tablero del Directorio (js/directorio.js) ─────────────────────────────
 grupo('Tablero del Directorio');
-test('Los datos embebidos cuadran con el modelo: 2027 resultado +64.826.748 (2º y 3º vendedor en ene y feb-27)', ()=>{
+test('Los datos embebidos cuadran con el modelo: 2027 resultado +297.928.786 antes de impuesto (4 vendedores nuevos: oct-26, ene, feb y mar-27)', ()=>{
   let s=0; Object.keys(DIR_PPTO).filter(k=>k.startsWith('2027')).forEach(k=>s+=DIR_PPTO[k][3]); eq(s,DIR_PLAN.fy2027_res);
 });
 test('2026: real ene-sep + presupuesto oct-dic = -641.644.837', ()=>{
