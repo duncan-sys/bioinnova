@@ -175,6 +175,47 @@ function proyeccionCierre(acum, metaAnual, mesActual){
   return { falta, meses_restantes: mesesRestantes, por_mes: mesesRestantes > 0 ? Math.round(falta / mesesRestantes) : falta };
 }
 
+// El año de UN comercial, mes a mes: meta, facturado, % del mes y % acumulado,
+// más los trimestres y lo que falta para cerrar el año en meta. Es la base de la
+// vista "Año" de Metas y de la hoja de la reunión mensual.
+// hastaYm = el mes en curso ('YYYY-MM'): los meses posteriores son "futuro" y no
+// tienen facturado; el mes en curso cuenta, marcado como "actual".
+// El acumulado arranca en el primer mes con meta DE ESE COMERCIAL (mismo criterio
+// que acumuladoAnio): si su meta empieza en octubre, enero-septiembre no entran.
+function anioComercial(ventas, metasFilas, comercial, anio, hastaYm, cmp, gs){
+  const A = Number(anio) || 0, C = String(comercial || '');
+  const fila = (metasFilas || []).find(f => String(f.comercial || '') === C && Number(f.anio) === A) || null;
+  const h = ymParse(hastaYm);
+  const corte = !h ? 12 : (A < h.a ? 12 : (A > h.a ? 0 : h.m));   // último mes que ya cuenta
+  let desde = 0; for(let m = 1; m <= 12; m++) if(metaDelMes(fila, m) > 0){ desde = m; break; }
+  const meses = []; let mA = 0, fA = 0;
+  for(let m = 1; m <= 12; m++){
+    const ym = ymDe(A, m), meta = metaDelMes(fila, m);
+    const estado = m > corte ? 'futuro' : (h && A === h.a && m === h.m ? 'actual' : 'pasado');
+    const fact = estado === 'futuro' ? null : facturadoMes(ventas, C, ym, cmp, gs);
+    const cuenta = estado !== 'futuro' && desde > 0 && m >= desde;
+    if(cuenta){ mA += meta; fA += fact; }
+    meses.push({ m, ym, meta, fact, estado,
+      pct: fact == null ? null : cumplimientoPct(fact, meta),
+      dif: fact == null || meta <= 0 ? null : fact - meta,
+      metaAcum: cuenta ? mA : null, factAcum: cuenta ? fA : null, pctAcum: cuenta ? cumplimientoPct(fA, mA) : null });
+  }
+  const trimestres = [0, 1, 2, 3].map(q => {
+    const ms = meses.slice(q * 3, q * 3 + 3);
+    const conDato = ms.filter(x => x.fact != null);
+    const fact = conDato.length ? conDato.reduce((a, x) => a + x.fact, 0) : null;
+    return { q: q + 1, meta: ms.reduce((a, x) => a + x.meta, 0), fact,
+      completo: ms.every(x => x.estado === 'pasado'),
+      pct: fact == null ? null : cumplimientoPct(fact, conDato.reduce((a, x) => a + x.meta, 0)) };
+  });
+  const metaAnual = meses.reduce((a, x) => a + x.meta, 0);
+  const restantes = 12 - corte;
+  const falta = Math.max(0, metaAnual - fA);
+  return { comercial: C, anio: A, hayMeta: metaAnual > 0, metaAnual, desde, meses, trimestres,
+    ytd: { meta: mA, fact: fA, pct: cumplimientoPct(fA, mA), hasta: corte },
+    falta, mesesRestantes: restantes, porMes: restantes > 0 ? Math.round(falta / restantes) : falta };
+}
+
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { META_IDX, primerMesConMeta, metaId, metaIdx, ymParse, ymDe, ymSuma, metaRepartirAnual, facturadoMes, nivelDesest, sugerirMetaAnual, metaDelMes, cumplimientoPct, rankingMes, acumuladoAnio, proyeccionCierre };
+  module.exports = { META_IDX, primerMesConMeta, metaId, metaIdx, ymParse, ymDe, ymSuma, metaRepartirAnual, facturadoMes, nivelDesest, sugerirMetaAnual, metaDelMes, cumplimientoPct, rankingMes, acumuladoAnio, proyeccionCierre, anioComercial };
 }

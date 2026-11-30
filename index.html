@@ -363,16 +363,18 @@ textarea{resize:vertical;min-height:66px}
   </div>
   <div class="screen" id="sMetas">
     <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
-      <select class="finmes" id="mtMes" onchange="mtSetMes(this.value)" aria-label="Mes"></select>
+      <select class="finmes" id="mtMes" onchange="mtSelCambio(this.value)" aria-label="Mes"></select>
       <div style="display:flex;gap:4px">
         <button class="mtTab" id="mtTabMes" onclick="mtSetVista('mes')">Del mes</button>
         <button class="mtTab" id="mtTabAcum" onclick="mtSetVista('acum')">Acumulado</button>
+        <button class="mtTab" id="mtTabAnio" onclick="mtSetVista('anio')">Año</button>
       </div>
       <div style="flex:1"></div>
       <button class="btn btn-sec" id="mtBtnPDF" style="padding:6px 10px;font-size:12px" onclick="metasPDF()">📄 PDF</button>
       <button class="btn btn-sec" id="mtBtnCargar" style="padding:6px 10px;font-size:12px;display:none" onclick="mtEditor()">🎯 Cargar metas</button>
     </div>
     <div id="mtMiCard"></div>
+    <div id="mtAnio"></div>
     <div class="card"><div class="card-h"><span id="mtRankTit">Tabla de posiciones</span><span id="mtRankSub" style="font-weight:500;color:var(--gray-400)"></span></div><div id="mtRank"></div></div>
     <div id="mtEquipo"></div>
   </div>
@@ -984,7 +986,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 183;
+const APP_VERSION = 184;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -1400,9 +1402,13 @@ function metaFila(com,anio){ return getMetas().find(f=>String(f.comercial||'')==
 // La facturación lleva IVA; el EERR y el análisis del Directorio van en neto.
 function mtNeto(v){ const iva=(getCostCfg().iva!=null?Number(getCostCfg().iva):0.10); return Math.round((Number(v)||0)/(1+iva)); }
 
-let _mtMes='', _mtVista='mes';
+let _mtMes='', _mtVista='mes', _mtAnio=0, _mtAnioCom='';
 function mtSetMes(ym){ _mtMes=ym||''; renderMetas(); }
 function mtSetVista(v){ _mtVista=v; renderMetas(); }
+// El mismo selector sirve de mes (vistas Del mes / Acumulado) o de año (vista Año).
+function mtSelCambio(v){ if(_mtVista==='anio'){ _mtAnio=Number(v)||0; renderMetas(); } else mtSetMes(v); }
+// Abre Metas directo en la vista anual (desde Mi tablero, o el gerente para un comercial).
+function openMetasAnio(com){ openMetas(); _mtVista='anio'; _mtAnioCom=com||''; _mtAnio=0; renderMetas(); }
 function mtYm(){ return _mtMes || String(hoy()).slice(0,7); }
 function mtSoyComercial(){ const s=getSession()||{}; return String(s.nombre||'').trim(); }
 
@@ -1418,10 +1424,13 @@ function _mtMesesDisp(){
 }
 
 function renderMetas(){
+  [['mes','Mes'],['acum','Acum'],['anio','Anio']].forEach(([v,id])=>{ const b=gs('mtTab'+id); if(b){ b.className='mtTab'+(_mtVista===v?' on':''); } });
+  gs('mtBtnCargar').style.display = esGerente()?'':'none';
+  const rcard=gs('mtRank')&&gs('mtRank').closest('.card');
+  if(_mtVista==='anio'){ renderMetasAnio(); return; }
+  gs('mtAnio').innerHTML=''; if(rcard) rcard.style.display='';
   const ym=mtYm(), p=ymParse(ym), ventas=getVentas(), metas=getMetas();
   gs('mtMes').innerHTML=_mtMesesDisp().map(m=>`<option value="${m}"${m===ym?' selected':''}>📅 ${esc(finMesLbl(m))}</option>`).join('');
-  ['mes','acum'].forEach(v=>{ const b=gs('mtTab'+(v==='mes'?'Mes':'Acum')); if(b){ b.className='mtTab'+(_mtVista===v?' on':''); } });
-  gs('mtBtnCargar').style.display = esGerente()?'':'none';
 
   const filas = _mtVista==='mes' ? rankingMes(ventas,metas,ym,_finComDe,finGs)
                                  : acumuladoAnio(ventas,metas,ym,_finComDe,finGs);
@@ -1461,6 +1470,155 @@ function renderMetas(){
   if(gs('mtBtnPDF')) gs('mtBtnPDF').style.display=priv?'none':'';
   if(priv){ gs('mtEquipo').innerHTML='';
     if(!mia) gs('mtMiCard').innerHTML='<div class="card"><div class="card-b" style="font-size:13px;color:var(--gray-500)">No tenés meta cargada para este período.</div></div>'; }
+}
+
+// ── Vista "Año": un comercial, los 12 meses ────────────────────────────────
+// El gerente elige el comercial; cada comercial ve solo el suyo. Es lo que se
+// mira en la reunión mensual (y lo que imprime mtHojaReunion).
+const MT_MESES_L=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function _mtM(n){ return n==null?'—':(Number(n)/1e6).toLocaleString('es-PY',{minimumFractionDigits:1,maximumFractionDigits:1}); }
+function _mtPc(v){ return v==null?'—':Math.round(v*100)+'%'; }
+function _mtAniosDisp(){ const s=new Set(getMetas().map(f=>Number(f.anio)).filter(a=>a>0)); s.add(Number(String(hoy()).slice(0,4))); return [...s].sort((a,b)=>b-a); }
+// Comerciales con meta en el año, de mayor a menor meta.
+function _mtComsAnio(anio){ return getMetas().filter(f=>Number(f.anio)===anio && (f.meses||[]).some(x=>Number(x)>0))
+  .map(f=>({c:String(f.comercial||''), t:(f.meses||[]).reduce((a,b)=>a+(Number(b)||0),0)})).sort((a,b)=>b.t-a.t).map(x=>x.c); }
+// El nombre con que figura en Metas el comercial que está mirando (tolera tildes y mayúsculas).
+function _mtMiNombre(anio){ const yo=mtSoyComercial(); const f=getMetas().find(x=>Number(x.anio)===anio && (typeof cmMismo==='function'?cmMismo(x.comercial,yo):String(x.comercial||'')===yo)); return f?String(f.comercial):yo; }
+function _mtAnioElegido(){
+  if(_mtAnio) return _mtAnio;
+  const a=Number(String(hoy()).slice(0,4)), priv=!esGerente();
+  const tiene=y=> priv ? getMetas().some(f=>Number(f.anio)===y && _mtMiNombre(y)===String(f.comercial)) : _mtComsAnio(y).length>0;
+  return (!tiene(a) && tiene(a+1)) ? a+1 : a;
+}
+function _mtAnioDatos(){
+  const anio=_mtAnioElegido(), priv=!esGerente();
+  let com;
+  if(priv) com=_mtMiNombre(anio);
+  else { const lista=_mtComsAnio(anio); com = lista.includes(_mtAnioCom) ? _mtAnioCom : (lista[0]||''); _mtAnioCom=com; }
+  const d=com ? anioComercial(getVentas(),getMetas(),com,anio,String(hoy()).slice(0,7),_finComDe,finGs) : null;
+  return { anio, com, d, lista: priv?[]:_mtComsAnio(anio) };
+}
+
+// Tarjeta "Mi año" para el tablero del comercial: % acumulado y los 12 meses en
+// una tira de colores. Tocarla abre la vista Año de Metas para ese comercial.
+function mtAnioTiraHtml(nombre, propio){
+  try{
+    const ym=String(hoy()).slice(0,7), a=Number(ym.slice(0,4));
+    const filaDe=y=>getMetas().find(f=>Number(f.anio)===y && cmMismo(f.comercial,nombre) && (f.meses||[]).some(x=>Number(x)>0));
+    const fa=filaDe(a)||filaDe(a+1); if(!fa) return '';
+    const d=anioComercial(getVentas(),getMetas(),fa.comercial,Number(fa.anio),ym,_finComDe,finGs);
+    const tira=d.meses.map(x=>{ const fut=x.estado==='futuro', c=fut||x.meta<=0?'var(--gray-200)':_mtColor(x.pct);
+      return `<div title="${MESES_AB[x.m-1]}: ${fut?'por venir':_mtPc(x.pct)}" style="flex:1;text-align:center"><div style="height:16px;border-radius:3px;background:${c};${x.estado==='actual'?'outline:2px solid var(--blue);outline-offset:1px;':''}"></div><div style="font-size:9px;color:var(--gray-400);margin-top:2px">${MESES_AB[x.m-1].charAt(0).toUpperCase()}</div></div>`; }).join('');
+    const nomJs=String(fa.comercial).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    return `<div class="card" style="cursor:pointer" onclick="openMetasAnio('${esc(nomJs)}');_mtAnio=${d.anio};renderMetas()"><div class="card-b" style="padding:11px 13px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-size:10px;font-weight:700;color:var(--gray-500)">${propio?'MI':'SU'} AÑO ${d.anio}</div><span style="color:var(--green);font-weight:600;font-size:12px">ver mes a mes ›</span></div>
+      <div style="font-size:13px;margin:4px 0 8px">${d.ytd.hasta===0?'Meta del año <b>'+finGsFmt(d.metaAnual)+'</b> · arranca en enero':`<b style="color:${_mtColor(d.ytd.pct)};font-size:16px">${_mtPc(d.ytd.pct)}</b> acumulado · ${finGsFmt(d.ytd.fact)} de ${finGsFmt(d.ytd.meta)}`}</div>
+      <div style="display:flex;gap:3px">${tira}</div></div></div>`;
+  }catch(e){ return ''; }
+}
+
+function renderMetasAnio(){
+  const { anio, com, d, lista }=_mtAnioDatos(), priv=!esGerente();
+  gs('mtMes').innerHTML=_mtAniosDisp().map(a=>`<option value="${a}"${a===anio?' selected':''}>📅 ${a}</option>`).join('');
+  gs('mtMiCard').innerHTML=''; gs('mtEquipo').innerHTML='';
+  const rc=gs('mtRank')&&gs('mtRank').closest('.card'); if(rc) rc.style.display='none';
+  if(gs('mtBtnPDF')) gs('mtBtnPDF').style.display='none';
+  const sel = priv ? '' : (lista.length ? `<select onchange="_mtAnioCom=this.value;renderMetas()" style="margin-bottom:10px;font-weight:600" aria-label="Comercial">${lista.map(c=>`<option value="${esc(c)}"${c===com?' selected':''}>👤 ${esc(_finComLbl(c))}</option>`).join('')}</select>` : '');
+  if(!d || !d.hayMeta){
+    gs('mtAnio').innerHTML=`<div class="card"><div class="card-b">${sel}<div style="font-size:13px;color:var(--gray-500)">${priv?'No tenés meta cargada para '+anio+'.':'Todavía no hay metas cargadas para '+anio+'.'}</div></div></div>`;
+    return;
+  }
+  const y=d.ytd, w=d.metaAnual>0?Math.min(100,Math.round(y.fact/d.metaAnual*100)):0;
+  const desdeLbl = d.desde>1 ? ' desde '+MESES_AB[d.desde-1] : '';
+  const kpi=(t,v,s,col)=>`<div style="flex:1;min-width:120px"><div style="font-size:10px;color:var(--gray-400);font-weight:700">${t}</div><div style="font-weight:800;font-size:16px;color:${col||'var(--gray-800)'}">${v}</div>${s?`<div style="font-size:10px;color:var(--gray-400)">${s}</div>`:''}</div>`;
+  const futuro = y.hasta===0;
+  const cab=`<div class="card"><div class="card-b" style="padding:12px 13px">${sel}
+    <div style="font-size:10px;font-weight:700;color:var(--gray-500)">${priv?'TU AÑO':'AÑO DE '+esc(_finComLbl(com).toUpperCase())} · ${anio}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">
+      ${kpi('META DEL AÑO',finGsFmt(d.metaAnual),'neto '+finGsFmt(mtNeto(d.metaAnual)))}
+      ${kpi('FACTURADO'+(futuro?'':' AL '+String(MESES_AB[y.hasta-1]||'').toUpperCase()),futuro?'—':finGsFmt(y.fact),futuro?'el año no empezó':('meta a la fecha '+finGsFmt(y.meta)))}
+      ${kpi('CUMPLIMIENTO ACUMULADO',_mtPc(y.pct),desdeLbl?('acumulado'+desdeLbl):'',_mtColor(y.pct))}
+      ${kpi('PARA CERRAR EL AÑO',d.falta>0?finGsFmt(d.falta):'✔ cumplida',d.falta>0&&d.mesesRestantes>0?('≈ '+finGsFmt(d.porMes)+' por mes en '+d.mesesRestantes+' mes(es)'):'',d.falta>0?'var(--gray-800)':'var(--green)')}
+    </div>
+    <div style="height:9px;background:var(--gray-200);border-radius:5px;overflow:hidden"><div style="height:9px;width:${w}%;background:${_mtColor(y.pct)};border-radius:5px"></div></div>
+    <div style="font-size:10px;color:var(--gray-400);margin-top:4px">${w}% de la meta del año ya facturado</div>
+  </div></div>`;
+  const th='padding:6px 5px;font-size:10px;color:var(--gray-500);text-align:right;border-bottom:1px solid var(--gray-200)';
+  const td='padding:6px 5px;text-align:right;border-bottom:1px solid var(--gray-100)';
+  const filas=[];
+  d.meses.forEach((x,i)=>{
+    const act=x.estado==='actual', fut=x.estado==='futuro';
+    filas.push(`<tr style="${act?'background:#f0f7ff;':''}${fut?'color:var(--gray-400);':''}">
+      <td style="${td};text-align:left;font-weight:${act?'700':'500'}">${MESES_AB[x.m-1]}${act?' <span style="font-size:9px;color:var(--blue)">en curso</span>':''}</td>
+      <td style="${td}">${x.meta>0?_mtM(x.meta):'—'}</td>
+      <td style="${td};font-weight:600">${fut?'':_mtM(x.fact)}</td>
+      <td style="${td};font-weight:700;color:${fut?'inherit':_mtColor(x.pct)}">${fut?'':_mtPc(x.pct)}</td>
+      <td style="${td};color:${x.pctAcum==null?'inherit':_mtColor(x.pctAcum)}">${x.pctAcum==null?'':_mtPc(x.pctAcum)}</td></tr>`);
+    if(i%3===2){ const q=d.trimestres[(i-2)/3];
+      filas.push(`<tr style="background:var(--gray-100);font-weight:700;font-size:11px"><td style="${td};text-align:left">${q.q}º trim.</td><td style="${td}">${q.meta>0?_mtM(q.meta):'—'}</td><td style="${td}">${q.fact==null?'':_mtM(q.fact)}</td><td style="${td};color:${q.fact==null?'inherit':_mtColor(q.pct)}">${q.fact==null?'':_mtPc(q.pct)}</td><td style="${td}"></td></tr>`); }
+  });
+  const tabla=`<div class="card"><div class="card-h"><span>Mes a mes · millones de ₲ con IVA</span><button class="btn btn-sec" style="padding:5px 9px;font-size:11px" onclick="mtHojaReunion()">🖨 Hoja de reunión</button></div>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead><tr><th style="${th};text-align:left">Mes</th><th style="${th}">Meta</th><th style="${th}">Facturado</th><th style="${th}">% mes</th><th style="${th}">% acum.</th></tr></thead>
+      <tbody>${filas.join('')}</tbody>
+      <tfoot><tr style="font-weight:800"><td style="${td};text-align:left">Año</td><td style="${td}">${_mtM(d.metaAnual)}</td><td style="${td}">${futuro?'':_mtM(y.fact)}</td><td style="${td}"></td><td style="${td};color:${_mtColor(y.pct)}">${_mtPc(y.pct)}</td></tr></tfoot>
+    </table></div>
+    <div style="font-size:10px;color:var(--gray-400);padding:8px 12px">Facturación con IVA a nombre del comercial. % acum. = facturado acumulado ÷ meta acumulada${desdeLbl}. La meta de cada mes sigue la estacionalidad del negocio.</div></div>`;
+  gs('mtAnio').innerHTML=cab+tabla;
+}
+
+// Hoja A4 para la reunión mensual con cada comercial: el año mes a mes, espacio
+// para lo conversado y los compromisos, y las firmas.
+function mtHojaReunion(){
+  const { anio, com, d }=_mtAnioDatos();
+  if(!d || !d.hayMeta){ showToast('No hay meta cargada para '+anio); return; }
+  const nf=n=>n==null?'':Math.round(Number(n)||0).toLocaleString('es-PY');
+  const col=v=>v==null?'#98a2b3':(v>=1?'#067647':(v>=0.8?'#b54708':'#b42318'));
+  const y=d.ytd, futuro=y.hasta===0;
+  const filas=[];
+  d.meses.forEach((x,i)=>{
+    const fut=x.estado==='futuro';
+    filas.push(`<tr class="${x.estado==='actual'?'act':''}${fut?' fut':''}"><td>${MT_MESES_L[x.m-1]}${x.estado==='actual'?' (en curso)':''}</td><td class="r">${x.meta>0?nf(x.meta):'—'}</td><td class="r">${fut?'':nf(x.fact)}</td><td class="r">${x.dif==null?'':nf(x.dif)}</td><td class="r b" style="color:${fut?'#98a2b3':col(x.pct)}">${fut?'':_mtPc(x.pct)}</td><td class="r">${x.metaAcum==null?'':nf(x.metaAcum)}</td><td class="r">${x.factAcum==null?'':nf(x.factAcum)}</td><td class="r b" style="color:${col(x.pctAcum)}">${x.pctAcum==null?'':_mtPc(x.pctAcum)}</td></tr>`);
+    if(i%3===2){ const q=d.trimestres[(i-2)/3]; filas.push(`<tr class="tri"><td>${q.q}º trimestre</td><td class="r">${q.meta>0?nf(q.meta):'—'}</td><td class="r">${q.fact==null?'':nf(q.fact)}</td><td class="r">${q.fact==null||q.meta<=0?'':nf(q.fact-d.meses.slice(i-2,i+1).filter(z=>z.fact!=null).reduce((a,z)=>a+z.meta,0))}</td><td class="r" style="color:${col(q.pct)}">${q.fact==null?'':_mtPc(q.pct)}</td><td></td><td></td><td></td></tr>`); }
+  });
+  const lineas=n=>Array.from({length:n},()=>'<div class="ln"></div>').join('');
+  const logo=location.origin+location.pathname.replace(/[^/]*$/,'')+'logo.jpg';
+  const w=window.open('','_blank');
+  if(!w){ showToast('El navegador bloqueó la ventana'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reunión de metas · ${esc(_finComLbl(com))} · ${esc(finMesLbl(String(hoy()).slice(0,7)))}</title><style>
+    @page{size:A4;margin:11mm 10mm}
+    body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#1b2430;font-size:11px}
+    .band{background:#1b5e1e;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:11px;margin-bottom:10px}
+    .band img{height:34px;background:#fff;padding:3px;border-radius:4px}
+    .band h1{font-size:15px;margin:0}.band div{font-size:11px;opacity:.9}
+    .kp{display:flex;gap:8px;margin-bottom:10px}.kp div{flex:1;border:1px solid #d0d5dd;border-radius:6px;padding:6px 8px}
+    .kp b{display:block;font-size:14px;margin-top:2px}.kp span{font-size:9px;color:#667085;text-transform:uppercase;font-weight:700}
+    table{width:100%;border-collapse:collapse;font-size:10.5px}
+    th{background:#f2f4f7;text-align:right;padding:4px 6px;border-bottom:1px solid #d0d5dd;font-size:9px;text-transform:uppercase;color:#475467}
+    th:first-child{text-align:left} td{padding:4px 6px;border-bottom:1px solid #eaecf0}
+    .r{text-align:right}.b{font-weight:700}.act td{background:#eef4ff;font-weight:700}.fut td{color:#98a2b3}
+    .tri td{background:#f2f4f7;font-weight:700}.tot td{font-weight:800;border-top:1.5px solid #475467}
+    .tt{font-size:10px;font-weight:700;color:#1b5e1e;text-transform:uppercase;margin:12px 0 2px}
+    .ln{border-bottom:1px solid #98a2b3;height:19px}
+    .fir{display:flex;gap:40px;margin-top:34px}.fir div{flex:1;text-align:center;border-top:1px solid #1b2430;padding-top:4px;font-size:10px}
+    .pie{font-size:8.5px;color:#98a2b3;margin-top:8px}
+  </style></head><body>
+    <div class="band"><img src="${logo}" alt=""><div><h1>Revisión mensual de metas · ${esc(_finComLbl(com))}</h1><div>Año ${anio} · reunión de ${esc(finMesLbl(String(hoy()).slice(0,7)))} · emitido ${esc(fmtFecha(hoy()))}</div></div></div>
+    <div class="kp">
+      <div><span>Meta del año</span><b>₲ ${nf(d.metaAnual)}</b></div>
+      <div><span>Facturado a la fecha</span><b>${futuro?'—':'₲ '+nf(y.fact)}</b></div>
+      <div><span>Cumplimiento acumulado</span><b style="color:${col(y.pct)}">${_mtPc(y.pct)}</b></div>
+      <div><span>Para cerrar el año</span><b>${d.falta>0?'₲ '+nf(d.falta):'Cumplida'}</b>${d.falta>0&&d.mesesRestantes>0?`<span style="text-transform:none;font-weight:400">≈ ₲ ${nf(d.porMes)} por mes</span>`:''}</div>
+    </div>
+    <table><thead><tr><th>Mes</th><th>Meta</th><th>Facturado</th><th>Diferencia</th><th>% mes</th><th>Meta acum.</th><th>Fact. acum.</th><th>% acum.</th></tr></thead>
+      <tbody>${filas.join('')}<tr class="tot"><td>Año ${anio}</td><td class="r">${nf(d.metaAnual)}</td><td class="r">${futuro?'':nf(y.fact)}</td><td></td><td></td><td class="r">${nf(y.meta)}</td><td class="r">${nf(y.fact)}</td><td class="r" style="color:${col(y.pct)}">${_mtPc(y.pct)}</td></tr></tbody></table>
+    <div class="pie">Guaraníes, facturación con IVA a nombre del comercial registrada en la app. La meta de cada mes sigue la estacionalidad del negocio.</div>
+    <div class="tt">Lo conversado</div>${lineas(4)}
+    <div class="tt">Compromisos para el próximo mes</div>${lineas(4)}
+    <div class="fir"><div>${esc(_finComLbl(com))}</div><div>Por BioInnova S.A.</div></div>
+    <script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script>
+  </body></html>`);
+  w.document.close();
 }
 
 function _mtColor(pct){ if(pct==null) return 'var(--gray-400)'; if(pct>=1) return 'var(--green)'; if(pct>=0.8) return '#b54708'; return 'var(--red)'; }

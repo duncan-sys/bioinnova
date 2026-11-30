@@ -630,6 +630,58 @@ test('proyeccionCierre en diciembre no divide por cero', ()=>{
   eq(p.meses_restantes,0); eq(p.por_mes,200);
 });
 
+// ── Vista anual de un comercial (Metas → Año y hoja de reunión) ──
+const _AM = [{ comercial:'Ana', anio:2027, meses:[100,100,100, 200,200,200, 0,0,0, 0,0,0].map(x=>x*1e6) }];
+const _AV = [
+  { id:'a1', fecha:'2027-01-10', comercial:'Ana', monto:120e6 },
+  { id:'a2', fecha:'2027-02-10', comercial:'Ana', monto:80e6 },
+  { id:'a3', fecha:'2027-03-05', comercial:'Ana', monto:50e6 },
+  { id:'a4', fecha:'2027-03-06', comercial:'Otro', monto:999e6 },
+  { id:'a5', fecha:'2026-12-20', comercial:'Ana', monto:777e6 } ];
+
+test('anioComercial: meses pasados, el actual y los futuros', ()=>{
+  const d = anioComercial(_AV,_AM,'Ana',2027,'2027-03',_cmp,_gs);
+  eq(d.meses[0].estado,'pasado'); eq(d.meses[2].estado,'actual'); eq(d.meses[3].estado,'futuro');
+  eq(d.meses[3].fact,null,'el futuro no tiene facturado'); eq(d.meses[0].fact,120e6);
+  eq(d.meses[2].fact,50e6,'solo lo de Ana, no lo de Otro');
+});
+
+test('anioComercial: % del mes y % acumulado', ()=>{
+  const d = anioComercial(_AV,_AM,'Ana',2027,'2027-03',_cmp,_gs);
+  cerca(d.meses[0].pct,1.2,1e-9); cerca(d.meses[1].pct,0.8,1e-9);
+  eq(d.meses[1].factAcum,200e6); eq(d.meses[1].metaAcum,200e6); cerca(d.meses[1].pctAcum,1,1e-9);
+  eq(d.ytd.fact,250e6); eq(d.ytd.meta,300e6); eq(d.ytd.hasta,3);
+});
+
+test('anioComercial: lo que falta para el año se reparte en los meses que quedan', ()=>{
+  const d = anioComercial(_AV,_AM,'Ana',2027,'2027-03',_cmp,_gs);
+  eq(d.metaAnual,900e6); eq(d.falta,650e6); eq(d.mesesRestantes,9); eq(d.porMes,Math.round(650e6/9));
+});
+
+test('anioComercial: trimestres con meta y facturado', ()=>{
+  const d = anioComercial(_AV,_AM,'Ana',2027,'2027-03',_cmp,_gs);
+  eq(d.trimestres[0].meta,300e6); eq(d.trimestres[0].fact,250e6); eq(d.trimestres[0].completo,false,'marzo está en curso');
+  eq(d.trimestres[1].fact,null,'el 2º trimestre todavía no empezó');
+});
+
+test('anioComercial: un año que no empezó no acumula nada', ()=>{
+  const d = anioComercial(_AV,_AM,'Ana',2027,'2026-12',_cmp,_gs);
+  eq(d.ytd.hasta,0); eq(d.ytd.fact,0); eq(d.ytd.pct,null); eq(d.falta,900e6); eq(d.mesesRestantes,12);
+  eq(d.meses.every(x=>x.estado==='futuro'),true);
+}, 'en diciembre ya se puede mirar la meta del año siguiente');
+
+test('anioComercial: el acumulado arranca en el primer mes con meta del comercial', ()=>{
+  const m = [{ comercial:'Ana', anio:2027, meses:[0,0,0,0,0,0,0,0,0,100e6,100e6,100e6] }];
+  const d = anioComercial(_AV,m,'Ana',2027,'2027-11',_cmp,_gs);
+  eq(d.desde,10); eq(d.meses[0].pctAcum,null,'enero no entra en el acumulado');
+  eq(d.ytd.meta,200e6,'octubre y noviembre');
+});
+
+test('anioComercial: sin meta cargada', ()=>{
+  const d = anioComercial(_AV,[],'Ana',2027,'2027-03',_cmp,_gs);
+  eq(d.hayMeta,false); eq(d.meses[0].pct,null);
+});
+
 test('proyeccionCierre no pide nada si ya se superó la meta', ()=>{
   const p = proyeccionCierre(1500000000, 1200000000, 6);
   eq(p.falta,0); eq(p.por_mes,0);

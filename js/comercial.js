@@ -668,6 +668,7 @@ function cmRenderMiTablero(){
   const tot=mv.reduce((a,v)=>a+finGs(v,v.monto),0);
   let metaHtml='';
   try{ const filas=rankingMes(getVentas(),getMetas(),ym,_finComDe,finGs); const mia=filas.find(f=>cmMismo(f.comercial,yo)); if(mia){ const pv=_mtVista; _mtVista='mes'; metaHtml=_mtMiCardHtml(mia,ym,ymParse(ym),''); _mtVista=pv; } }catch(e){}
+  const anioHtml = typeof mtAnioTiraHtml==='function' ? mtAnioTiraHtml(yo,true) : '';
   gs('mtbBody').innerHTML=`
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
       ${cmKpi('VISITAS ESTA SEMANA',nSem+' <span style="font-size:12px;color:var(--gray-400)">de '+min+'</span>',fmtFecha(sem.desde)+' – '+fmtFecha(sem.hasta),colSem)}
@@ -677,6 +678,7 @@ function cmRenderMiTablero(){
     <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 2px 6px"><b style="font-size:13px">📅 Mi agenda y lo que logré</b><span style="color:var(--green);cursor:pointer;font-weight:600;font-size:12px" onclick="openPlanSemana()">editar agenda ›</span></div>
     <div id="mtbPerf"></div>
     ${metaHtml||'<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">Todavía no tenés meta cargada para este mes.</div></div>'}
+    ${anioHtml}
     <div class="card"><div class="card-h"><span>Resultados de mis visitas · ${esc(typeof finMesLbl==='function'?finMesLbl(ym):ym)}</span></div><div class="card-b">
       ${Object.keys(res).length?CM_RESULTADOS.filter(r=>res[r[0]]).map(r=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(r[1])}</span><b>${res[r[0]]}</b></div>`).join(''):'<div style="font-size:12px;color:var(--gray-400)">Sin visitas este mes.</div>'}
     </div></div>
