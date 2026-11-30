@@ -728,10 +728,10 @@ test('cmCierreFalta no exige cerrar semanas anteriores al arranque de la exigenc
 
 // ── Tablero del Directorio (js/directorio.js) ─────────────────────────────
 grupo('Tablero del Directorio');
-test('Los datos embebidos cuadran con el modelo: 2027 resultado +180.491.861', ()=>{
+test('Los datos embebidos cuadran con el modelo: 2027 resultado +64.826.748 (2º y 3º vendedor en ene y feb-27)', ()=>{
   let s=0; Object.keys(DIR_PPTO).filter(k=>k.startsWith('2027')).forEach(k=>s+=DIR_PPTO[k][3]); eq(s,DIR_PLAN.fy2027_res);
 });
-test('2026: real ene-sep + presupuesto oct-dic = -661.042.738', ()=>{
+test('2026: real ene-sep + presupuesto oct-dic = -641.644.837', ()=>{
   let s=0; Object.values(DIR_REAL_BASE).forEach(r=>s+=r[3]); ['2026-10','2026-11','2026-12'].forEach(k=>s+=DIR_PPTO[k][3]); eq(s,DIR_PLAN.fy2026_res);
 });
 test('dirDiasHabiles: octubre 2026 tiene 27 días de lunes a sábado; al 15 van 13', ()=>{ const d=dirDiasHabiles('2026-10','2026-10-15'); eq(d.tot,27); eq(d.pas,13); });

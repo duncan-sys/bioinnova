@@ -4,18 +4,18 @@
 //  versión del presupuesto), venta del mes en vivo desde la app (anticipo,
 //  neto de IVA) y el real contable que carga gerencia desde el P&G.
 // ══════════════════════════════════════════════════════════
-// Generado desde el modelo del Directorio (margen jun-sep 2026, contrataciones oct-26/nov-26/ene-27).
+// Generado desde el modelo del Directorio (margen jun-sep 2026, contrataciones oct-26/ene-27/feb-27; el 2º se reprogramó el 30/11/2026 porque no entró en noviembre).
 // [venta neta, margen bruto, EBITDA, resultado, venta de equilibrio, costos fijos] por mes.
 const DIR_PPTO = {
   '2026-10':[914702929,302392439,-7036202,-41692803,951770974,180663772],
-  '2026-11':[548832678,181439074,-92549618,-127206219,1031601312,197764106],
-  '2026-12':[863249137,285382285,-29817373,-64473974,1016510954,197764106],
-  '2027-01':[1058660310,349983435,-15648260,-50304861,1138377992,223459016],
-  '2027-02':[1209809306,399951914,15968267,-18688334,1129122770,223459015],
-  '2027-03':[1064979566,352072524,-11565069,-46221670,1123105635,223459016],
-  '2027-04':[1175189667,388506977,11002918,-23653683,1120039923,223459015],
-  '2027-05':[1479935833,489253278,72052446,37395845,1119093664,223459015],
-  '2027-06':[1363232420,450672195,48971263,14314662,1118181782,223459015],
+  '2026-11':[548832678,181439074,-75449284,-110105885,942400459,180663772],
+  '2026-12':[792440715,261973667,-27519806,-62176407,934841458,180663773],
+  '2027-01':[905873436,299473489,-29804583,-64461184,1059391187,205674669],
+  '2027-02':[1006368898,332696372,-26561713,-61218314,1142129427,223459015],
+  '2027-03':[943438935,311892300,-36973595,-71630196,1130490174,223459016],
+  '2027-04':[1090604097,360543760,-6680012,-41336613,1124210896,223459015],
+  '2027-05':[1427617249,471957231,61115050,26458449,1121022551,223459015],
+  '2027-06':[1339554504,442844492,44021305,9364704,1119093659,223459015],
   '2027-07':[1308559442,432597807,38045337,3388736,1118181788,223459015],
   '2027-08':[1868193830,617607828,149883458,115226857,1118181784,223459014],
   '2027-09':[1609872883,532209281,98260238,63603637,1118181784,223459014],
@@ -38,14 +38,14 @@ const DIR_REAL_BASE = {
 
 // Equilibrio de referencia (estructura actual, sin vendedores nuevos) y resultados anuales del plan.
 const DIR_EQ_BASE = 861683178;
-const DIR_PLAN = { fy2026_res:-661042738, fy2027_venta:16440732583, fy2027_ebitda:596371073, fy2027_res:180491861, sinHacer2027_res:-886933891, regimen_res:354313386, punto_mc:164407326 };
+const DIR_PLAN = { fy2026_res:-641644837, fy2027_venta:15802382600, fy2027_ebitda:480705960, fy2027_res:64826748, sinHacer2027_res:-886933891, regimen_res:354313386, punto_mc:158023826 };
 const DIR_HITOS = [
   ['2026-10','Primera vendedora nueva en la calle (Nathalia Samudio)','manual_ok'],
-  ['2026-11','Segundo vendedor nuevo en la calle','manual'],
-  ['2027-01','Tercer vendedor nuevo en la calle','manual'],
-  ['2027-02','Primer mes con EBITDA positivo','ebitda'],
+  ['2027-01','Segundo vendedor nuevo en la calle (previsto nov-26, no entró)','manual'],
+  ['2027-02','Tercer vendedor nuevo en la calle','manual'],
+  ['2027-05','Primer mes con EBITDA positivo','ebitda'],
   ['2027-05','Primer mes con ganancia','resultado'],
-  ['2027-12','2027 cierra con ganancia (+Gs. 180 M)','anual']
+  ['2027-12','2027 cierra con ganancia (+Gs. 65 M)','anual']
 ];
 
 // ── funciones puras ──
@@ -149,7 +149,7 @@ function dirRender(){
   <div class="card"><div class="card-h"><span>Equipo comercial · ${esc(finMesLbl(ym))}</span><span style="color:var(--green);cursor:pointer;font-size:12px;font-weight:600" onclick="openTabCom()">Tablero comercial ›</span></div><div class="card-b" style="padding-top:2px">${eq||'<div style="font-size:12px;color:var(--gray-400)">Sin metas ni ventas este mes.</div>'}</div></div>
   <div class="card"><div class="card-h"><span>Hitos del plan</span></div><div class="card-b" style="padding-top:2px">${hit}</div></div>
   <div class="card"><div class="card-b" style="font-size:11.5px;color:var(--gray-500);line-height:1.5">
-    <b>Supuestos del presupuesto:</b> margen real de junio-septiembre 2026 (bruto 33,1%, contribución 19,0%); costos fijos promedio enero-agosto; 3 vendedores nuevos a Gs. 250 M/mes (oct-26, nov-26, ene-27) con rampa de 6 meses; alquiler sin cambios; sin diferencia de cambio.
+    <b>Supuestos del presupuesto:</b> margen real de junio-septiembre 2026 (bruto 33,1%, contribución 19,0%); costos fijos promedio enero-agosto; 3 vendedores nuevos a Gs. 250 M/mes (oct-26, ene-27, feb-27) con rampa de 6 meses; alquiler sin cambios; sin diferencia de cambio.
     Equilibrio con la estructura actual: Gs. ${dirM(DIR_EQ_BASE)} M/mes; con los 3 vendedores incorporados sube a Gs. 1.118 M/mes. Cada punto de margen de contribución vale Gs. ${dirM(DIR_PLAN.punto_mc)} M en 2027.
   </div></div>`;
 }
