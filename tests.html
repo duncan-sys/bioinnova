@@ -56,6 +56,7 @@ function pushPricingCfg(){}
 <script src="js/costeo.js"></script>
 <script src="js/metas.js"></script>
 <script src="js/cartera.js"></script>
+<script src="js/finexport.js"></script>
 <script src="js/comercial.js"></script>
 <script src="js/gestion.js"></script>
 <script src="js/mitablero.js"></script>
@@ -677,6 +678,17 @@ test('anioComercial: el acumulado arranca en el primer mes con meta del comercia
   eq(d.desde,10); eq(d.meses[0].pctAcum,null,'enero no entra en el acumulado');
   eq(d.ytd.meta,200e6,'octubre y noviembre');
 });
+
+// ── Exportar Finanzas completo (generador .xlsx) ──
+test('xlsxBuild arma un zip válido con las hojas, los textos escapados y los números', ()=>{
+  const b=xlsxBuild([{name:'Ventas',cols:[{h:'Factura'},{h:'Monto',t:'n'}],rows:[['001-1 <A&B>',1500000],['002',null]]},{name:'Co/bros',cols:[{h:'X'}],rows:[]}]);
+  eq(b[0],0x50); eq(b[1],0x4b,'empieza con PK');
+  const txt=new TextDecoder().decode(b);
+  eq(txt.includes('xl/worksheets/sheet2.xml'),true,'dos hojas'); eq(txt.includes('001-1 &lt;A&amp;B&gt;'),true,'texto escapado');
+  eq(txt.includes('<v>1500000</v>'),true,'número como número'); eq(txt.includes('name="Co bros"'),true,'nombre de hoja sin caracteres prohibidos');
+  const fin=b.length-22; eq(b[fin],0x50); eq(b[fin+1],0x4b); eq(b[fin+2],5); eq(b[fin+3],6,'cierre del zip');
+});
+test('_xlCrc coincide con el CRC32 estándar', ()=>{ eq(_xlCrc(new TextEncoder().encode('123456789')).toString(16),'cbf43926'); });
 
 // ── Cartera del vendedor y detalle del mes por cliente ──
 const _CC = [ { id:'c1', nombre:'Estancia Uno', comercial:'Ana', estado:'Activo' }, { id:'c2', nombre:'Estancia Dos', comercial:'Ana', estado:'Activo' },

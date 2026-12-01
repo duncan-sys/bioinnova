@@ -567,6 +567,7 @@ textarea{resize:vertical;min-height:66px}
       <button class="fintab" id="finT_flujo" onclick="finSetTab('flujo')">📊 Flujo</button>
     </div>
     <div style="font-size:9px;color:var(--gray-400);text-align:right;margin:-6px 0 8px">BioInnova <span id="finVer">v117</span></div>
+    <button class="btn btn-sec btn-block" style="margin:-2px 0 10px;font-size:12.5px" onclick="finExportarTodo()">📊 Exportar Finanzas completo (Excel para conciliar con SAP)</button>
     <div id="finW_ventas">
       <button class="btn btn-primary btn-block" style="margin-bottom:8px" onclick="finVentaModal()">＋ Nueva venta</button>
       <input type="search" id="finVBuscar" placeholder="🔎 Buscar cliente / factura / comercial…" oninput="finRenderVentas()" style="margin-bottom:8px">
@@ -986,7 +987,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 189;
+const APP_VERSION = 190;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -5915,6 +5916,7 @@ if(!navigator.onLine) pintarConexion();
 <script src="js/conteo.js"></script>
 <script src="js/vistacom.js"></script>
 <script src="js/campo.js"></script>
+<script src="js/finexport.js"></script>
 <script>try{ applyRoleUI(); if(document.querySelector('.screen.active')&&document.querySelector('.screen.active').id==='sHome'){ goHome(); if(typeof mtbAlEntrar==='function') mtbAlEntrar(); } }catch(e){}</script>
 </body>
 </html>
