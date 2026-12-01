@@ -104,10 +104,10 @@ function gsRenderGestion(){
   if(_gst.tab==='clientes'){
     cuerpo=`<div class="row2" style="margin-bottom:8px"><button class="btn btn-primary" onclick="cartAgregarModal()">＋ Agregar a mi cartera</button><button class="btn btn-sec" onclick="cmNuevoClienteFicha()">＋ Cliente nuevo</button></div>`+gsCliLista(yo,_gst.q,_gst.filtro,'gsSetFiltro','gsBuscar',false);
   } else if(_gst.tab==='desempeno'){
-    let meta=''; try{ const ym=hoy().slice(0,7); const f=rankingMes(getVentas(),getMetas(),ym,_finComDe,finGs).find(x=>cmMismo(x.comercial,yo)); if(f){ const pv=_mtVista; _mtVista='mes'; meta=_mtMiCardHtml(f,ym,ymParse(ym),''); _mtVista=pv; } }catch(e){}
-    cuerpo=(meta||'<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">Todavía no tenés meta cargada para este mes.</div></div>')+'<div id="gsPerf"></div>';
+    // Todo lo que no es del día a día: barras de la semana, ranking, desafíos, embudo, alertas y el detalle.
+    cuerpo=mtbHtml(yo,true,true)+'<div id="gsPerf"></div>';
   } else if(_gst.tab==='tablero'){
-    cuerpo=mtbHtml(yo,true);
+    cuerpo=mtbSimpleHtml(yo);
   } else {
     cuerpo=gsSemanaHtml(yo,true);
   }
@@ -135,7 +135,7 @@ function gsSemanaHtml(nombre, propio){
     <div class="card"><div class="card-h"><span>📨 Pedidos de cotización</span></div><div>
       ${sol.map(v=>{ const c=clienteById(v.cliente_id), ct=v.comercial.cotiz; return fila(v.cliente_id,esc(c?c.nombre:'—'),fmtFecha(v.fecha)+' · '+(ct.items||[]).map(i=>esc(i.producto)).join(', '),'',`<span class="chip" style="background:${ct.estado==='pendiente'?'#fef3c7':'#dcfce7'};color:${ct.estado==='pendiente'?'#92400e':'#166534'}">${esc(ct.estado)}</span>`); }).join('')||'<div style="padding:10px 12px;font-size:12px;color:var(--gray-400)">Ninguno.</div>'}
     </div></div>
-    ${propio?`<div style="font-size:11.5px;color:var(--gray-500);text-align:center;margin:0 0 6px">¿Hiciste una visita o un contacto que no estaba en la agenda? Registralo igual con ⚡: cuenta como contacto fuera de agenda.</div><div style="text-align:center;font-size:12px;margin:4px 0 12px"><span style="color:var(--green);cursor:pointer;font-weight:600" onclick="openAgenda()">Ver agenda por día ›</span> · <span style="color:var(--green);cursor:pointer;font-weight:600" onclick="nuevaVisita()">Visita técnica completa ›</span></div>`:''}`;
+    ${propio?`<div style="font-size:11.5px;color:var(--gray-500);text-align:center;margin:0 0 6px">¿Hiciste una visita o un contacto que no estaba en la agenda? Registralo igual con ⚡: cuenta como contacto fuera de agenda.</div><div style="text-align:center;font-size:12px;margin:4px 0 12px"><span style="color:var(--green);cursor:pointer;font-weight:600" onclick="openAgenda()">Ver agenda por día ›</span></div>`:''}`;
 }
 function cmNuevoClienteFicha(){ if(!canEdit()) return; clienteModal(); _cmNuevoCli={ origen:'ficha', antes:new Set(getClientes().map(c=>c.id)) }; }
 

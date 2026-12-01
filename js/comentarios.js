@@ -75,7 +75,8 @@ function cmtGerenteHtml(nombre){
 (function(){
   const _cpa=cloudPullAll; cloudPullAll=async function(){ const r=await _cpa.apply(this,arguments); try{ await cloudPull('comentario'); }catch(e){} return r; };
   // Tablero: el comercial ve los mensajes arriba de todo; el gerente, el historial y el botón.
-  if(typeof mtbHtml==='function'){ const _m=mtbHtml; mtbHtml=function(nombre,propio){ const h=_m.apply(this,arguments); return (propio?cmtComercialHtml(nombre):cmtGerenteHtml(nombre))+h; }; }
+  // (El tablero simple del comercial, mtbSimpleHtml, ya los muestra arriba; en Mi desempeño no se repiten.)
+  if(typeof mtbHtml==='function'){ const _m=mtbHtml; mtbHtml=function(nombre,propio){ const h=_m.apply(this,arguments); return propio ? h : cmtGerenteHtml(nombre)+h; }; }
   // Pantallas de bloqueo: aviso de mensajes nuevos dentro del resumen.
   if(typeof mtbResumenHtml==='function'){ const _r=mtbResumenHtml; mtbResumenHtml=function(nombre){ const h=_r.apply(this,arguments); const n=cmtNoLeidos(nombre).length; if(!n||!h) return h;
     return h.replace('Resolvé esto primero',`<b style="color:#b54708">💬 Tenés ${n} mensaje${n>1?'s':''} nuevo${n>1?'s':''} de gerencia en tu tablero.</b><br>Resolvé esto primero`); }; }

@@ -35,8 +35,11 @@ function cmSemana(iso){ const d=new Date(String(iso)+'T00:00:00'); const dw=(d.g
 function cmEsPresencial(v){ if(!v) return false; if(v.tipo==='rapida') return ((v.comercial||{}).medio||'Visita')==='Visita'; return true; }
 function cmDeComercial(v, nombre){ return cmMismo(v && v.tecnico, nombre); }
 
+// Las salidas de campo (visitas técnicas) NO cuentan en las métricas comerciales
+// (mínimo de visitas, agenda, puntos): tienen su propio seguimiento (Martín, 01/12/2026).
+function cmEsTecnica(v){ return !!v && v.tipo==='tecnica'; }
 function cmVisitasEnRango(visitas, nombre, desde, hasta, soloPresencial){
-  return (visitas||[]).filter(v=>cmDeComercial(v,nombre) && v.fecha>=desde && v.fecha<=hasta && (!soloPresencial || cmEsPresencial(v)));
+  return (visitas||[]).filter(v=>!cmEsTecnica(v) && cmDeComercial(v,nombre) && v.fecha>=desde && v.fecha<=hasta && (!soloPresencial || cmEsPresencial(v)));
 }
 function cmVisitasSemana(visitas, nombre, hoyIso){ const s=cmSemana(hoyIso); return cmVisitasEnRango(visitas,nombre,s.desde,s.hasta,true).length; }
 
@@ -108,7 +111,7 @@ function cmEsSinDia(a){ return String((a&&a.nota)||'').indexOf(CM_SIN_DIA)>=0; }
 // La visita rápida también escribe un seguimiento, pero ese lleva visita_id y se saltea.
 function cmContactos(visitas, clientes, nombre, desde, hasta){
   const out=[];
-  (visitas||[]).forEach(v=>{ if(!cmDeComercial(v,nombre) || !(v.fecha>=desde && v.fecha<=hasta)) return;
+  (visitas||[]).forEach(v=>{ if(cmEsTecnica(v) || !cmDeComercial(v,nombre) || !(v.fecha>=desde && v.fecha<=hasta)) return;
     const com=v.comercial||{}; const medio=v.tipo==='rapida'?(com.medio||'Visita'):'Visita';
     out.push({ cliente_id:v.cliente_id||'', fecha:v.fecha, presencial:medio==='Visita', medio,
       resultado: v.tipo==='rapida'?(com.resultado||''):(v.tipo==='comercial'?'presentacion':'seguimiento'),
@@ -307,7 +310,7 @@ function cmVrRender(){
     <button class="btn btn-primary btn-block" style="font-size:16px;padding:13px" onclick="cmVrGuardar(false)">✓ Guardar</button>
     <button class="btn btn-block" style="margin-top:8px;background:#1e3f63;color:#fff;border-color:#1e3f63" onclick="cmVrGuardar(true)">📄 Guardar y generar informe para el cliente</button>
   </div></div>
-  <div style="font-size:11px;color:var(--gray-400);text-align:center;margin:-2px 0 12px">¿Necesitás el informe técnico con lotes y KPIs? <span style="color:var(--green);cursor:pointer;font-weight:600" onclick="nuevaVisita()">Visita técnica completa</span></div>`;
+  <div style="font-size:11px;color:var(--gray-400);text-align:center;margin:-2px 0 12px">Las visitas técnicas con lotes y KPIs se cargan en 🔬 Salidas de campo (inicio).</div>`;
   if(!c) cmVrFiltrar();
 }
 function cmVrFiltrar(){

@@ -986,7 +986,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 188;
+const APP_VERSION = 189;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -1038,9 +1038,9 @@ const sb = {
 const ROLES = { gerente:{label:'Gerente',editar:true}, tecnico:{label:'Comercial',editar:true}, supervisor:{label:'Supervisor de planta',editar:true}, planta:{label:'Planta',editar:false}, asesor:{label:'Asesor Técnico Externo',editar:false}, lectura:{label:'Solo lectura',editar:false} };
 // Qué módulos ve cada rol. Editar acá para ajustar accesos.
 const ROL_MODULOS = {
-  gerente:    ['visita','clientes','historial','crm','viaticos','cotizaciones','metas','semanal','ot','formulas','inventario','caja','usuarios','agenda','finanzas'],
+  gerente:    ['visita','clientes','historial','crm','viaticos','cotizaciones','metas','semanal','ot','formulas','inventario','caja','usuarios','agenda','finanzas','campo'],
   // Los comerciales NO cotizan: piden la cotización a gerencia desde la visita rápida.
-  tecnico:    ['visita','clientes','historial','crm','viaticos','metas','agenda','semanal'],
+  tecnico:    ['visita','clientes','historial','crm','viaticos','metas','agenda','semanal','campo'],
   supervisor: ['ot','formulas','inventario','caja'],
   planta:     ['inventario','caja'],
   asesor:     ['formulas'],
@@ -1049,7 +1049,7 @@ const ROL_MODULOS = {
 function puedeVer(mod){ if(!currentRol) return true; if(currentAccesos&&Object.prototype.hasOwnProperty.call(currentAccesos,mod)) return !!currentAccesos[mod]; return (ROL_MODULOS[currentRol]||[]).includes(mod); }
 // Acceso efectivo de un usuario dado (rol + overrides) — para el cuadro de Usuarios
 function accesoEfectivo(rol, accesos, mod){ if(accesos&&Object.prototype.hasOwnProperty.call(accesos,mod)) return !!accesos[mod]; return (ROL_MODULOS[rol]||[]).includes(mod); }
-const MODULOS_LBL=[['visita','Visitas'],['clientes','Clientes'],['historial','Historial'],['crm','CRM'],['viaticos','Viáticos'],['cotizaciones','Cotizaciones'],['metas','Metas de venta'],['semanal','Informe semanal'],['agenda','Agenda'],['ot','OT'],['formulas','Formulaciones'],['inventario','Inventario'],['caja','Caja chica'],['finanzas','Finanzas'],['usuarios','Usuarios']];
+const MODULOS_LBL=[['visita','Visitas'],['campo','Salidas de campo'],['clientes','Clientes'],['historial','Historial'],['crm','CRM'],['viaticos','Viáticos'],['cotizaciones','Cotizaciones'],['metas','Metas de venta'],['semanal','Informe semanal'],['agenda','Agenda'],['ot','OT'],['formulas','Formulaciones'],['inventario','Inventario'],['caja','Caja chica'],['finanzas','Finanzas'],['usuarios','Usuarios']];
 function esPlanta(){ return puedeVer('ot'); }   // compat (usado por funciones de OT)
 let currentUser=null, currentRol=null, currentAccesos=null;   // accesos = overrides por-usuario {mod:true|false}
 function rolLabel(r){ return (ROLES[r]&&ROLES[r].label)||r; }
@@ -5914,6 +5914,7 @@ if(!navigator.onLine) pintarConexion();
 <script src="js/directorio.js"></script>
 <script src="js/conteo.js"></script>
 <script src="js/vistacom.js"></script>
+<script src="js/campo.js"></script>
 <script>try{ applyRoleUI(); if(document.querySelector('.screen.active')&&document.querySelector('.screen.active').id==='sHome'){ goHome(); if(typeof mtbAlEntrar==='function') mtbAlEntrar(); } }catch(e){}</script>
 </body>
 </html>

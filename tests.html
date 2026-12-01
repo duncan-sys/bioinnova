@@ -757,7 +757,8 @@ const VIS=[
   {id:'d',tipo:'comercial',tecnico:'Pedro',fecha:'2026-10-05',cliente_id:'C3'},
   {id:'e',tipo:'rapida',tecnico:'Francisco',fecha:'2026-10-14',cliente_id:'C4',comercial:{medio:'Visita'}}
 ];
-test('Las llamadas NO cuentan para el mínimo de visitas; las técnicas sí', ()=>{ eq(cmVisitasSemana(VIS,'Pedro','2026-10-16'),2); eq(cmVisitasSemana(VIS,'Francisco','2026-10-16'),1); });
+test('Las llamadas NO cuentan para el mínimo de visitas; las salidas de campo (técnicas) tampoco', ()=>{ eq(cmVisitasSemana(VIS,'Pedro','2026-10-16'),1); eq(cmVisitasSemana(VIS,'Francisco','2026-10-16'),1); }, 'desde el 01/12/2026 las técnicas tienen su propio seguimiento');
+test('cmContactos no incluye las salidas de campo', ()=>{ eq(cmContactos(VIS,[],'Pedro','2026-10-01','2026-10-31').some(x=>x.fecha==='2026-10-15'),false); });
 test('cmMinimo: el propio del comercial gana sobre el general', ()=>{ const cfg={min_semana:10,por:{'Nathalia Samudio':5}}; eq(cmMinimo(cfg,'nathalia samudio'),5); eq(cmMinimo(cfg,'Pedro'),10); eq(cmMinimo({},'Pedro'),CM_MIN_DEFAULT); });
 const CLI=[
   {id:'C1',nombre:'Uno',comercial:'Pedro',prox_fecha:'2026-10-10',seguimientos:[]},

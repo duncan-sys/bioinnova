@@ -70,7 +70,48 @@ function mtbBarra(l, v, min, ant, esperado, ico, sufijo){
     <div style="height:9px;background:var(--gray-200);border-radius:5px;overflow:hidden;margin:4px 0"><div style="height:9px;width:${Math.round(pct*100)}%;background:${col};border-radius:5px"></div></div>
     <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gray-500)"><span style="color:${col};font-weight:600">${txt}</span><span>${ant==null?(sufijo||''):'vs. semana pasada '+fl}</span></div></div>`;
 }
-function mtbHtml(nombre, propio){
+// ── Tablero SIMPLE del vendedor (Martín, 01/12/2026: "que la app no les maree") ──
+// Cuatro cosas: mensajes y compromisos (sólo si hay), la meta (mes y año), la agenda
+// de hoy y de la semana, y los clientes a atender. El resto (barras de la semana,
+// ranking, desafíos, embudo, alertas) está en Mi desempeño (mtbHtml con soloDesempeno).
+function mtbSimpleHtml(nombre){
+  const h=hoy(), ym=h.slice(0,7), sem=cmSemana(h);
+  let html='';
+  try{ if(typeof cmtComercialHtml==='function') html+=cmtComercialHtml(nombre); }catch(e){}
+  try{ if(typeof reuTableroHtml==='function') html+=reuTableroHtml(nombre,true); }catch(e){}
+  // 1. Meta
+  let meta=''; try{ const f=rankingMes(getVentas(),getMetas(),ym,_finComDe,finGs).find(r=>cmMismo(r.comercial,nombre)); if(f){ const pv=_mtVista; _mtVista='mes'; meta=_mtMiCardHtml(f,ym,ymParse(ym),''); _mtVista=pv; } }catch(e){}
+  html+=meta||'<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">Todavía no tenés meta cargada para este mes.</div></div>';
+  try{ if(typeof mtAnioTiraHtml==='function') html+=mtAnioTiraHtml(nombre,true); }catch(e){}
+  // 2. Agenda de hoy y de la semana
+  try{
+    const ag=getAgenda().filter(a=>cmMismo(a.comercial,nombre));
+    const hoyL=ag.filter(a=>a.fecha===h && !cmEsSinDia(a)).sort((a,b)=>String(a.hora||'99').localeCompare(String(b.hora||'99')));
+    const sinDia=ag.filter(a=>a.fecha>=sem.desde && a.fecha<=sem.hasta && cmEsSinDia(a) && a.estado!=='hecha');
+    const x=mtbDatos({ visitas:getVisitas(), clientes:getClientes(), ventas:getVentas(), cotiz:(typeof getCotiz==='function'?getCotiz():[]) },nombre,h,getComCfg());
+    const col=(v,m)=>v>=m?'var(--green)':(v>=Math.floor(m*x.frac)?'#b54708':'var(--red)');
+    html+=`<div class="card"><div class="card-h"><span>📅 Hoy y esta semana</span><span style="color:var(--green);cursor:pointer;font-size:12px;font-weight:600" onclick="gsSetTab('semana')">ver mi semana ›</span></div><div class="card-b" style="padding-top:4px">
+      <div style="display:flex;gap:14px;font-size:12.5px;margin-bottom:6px"><span>🚜 Visitas <b style="color:${col(x.s.vis,x.min.vis)}">${x.s.vis}/${x.min.vis}</b></span><span>📞 Llamadas <b style="color:${col(x.s.llam,x.min.llam)}">${x.s.llam}/${x.min.llam}</b></span>${x.pend?`<span style="color:var(--red);font-weight:700">⏰ ${x.pend} vencido${x.pend>1?'s':''}</span>`:''}</div>
+      <div style="font-size:11px;font-weight:700;color:var(--gray-500);margin-top:4px">HOY</div>
+      ${hoyL.length?hoyL.map(a=>`<div class="li" style="padding:6px 0" onclick="${a.cliente_id?`openVisitaRapida('${a.cliente_id}')`:'gsSetTab(\'semana\')'}"><div style="min-width:0"><div class="li-t" style="font-size:13px">${a.estado==='hecha'?'✅ ':''}${a.hora?'<b>'+esc(a.hora)+'</b> · ':''}${esc(a.titulo)}</div></div>${a.estado==='hecha'?'':'<span style="color:var(--green);font-weight:600;font-size:12px">registrar ›</span>'}</div>`).join('')
+        :'<div style="font-size:12.5px;color:var(--gray-400);padding:4px 0">Nada agendado para hoy.</div>'}
+      ${sinDia.length?`<div style="font-size:12px;color:#b54708;margin-top:6px">📌 ${sinDia.length} cliente${sinDia.length>1?'s':''} de la semana sin día asignado</div>`:''}
+      <button class="btn btn-sec btn-block" style="margin-top:8px" onclick="openPlanSemana()">🗓 Planificar mi semana</button>
+    </div></div>`;
+  }catch(e){}
+  // 3. Clientes a atender (los 5 más atrasados de su cartera)
+  try{
+    const l=(typeof cartEstados==='function')?cartEstados(nombre):[];
+    if(!l.length) html+=`<div class="card" style="border-left:4px solid var(--blue)"><div class="card-b" style="font-size:13px">🗂 <b>Armá tu cartera</b> para que la app te recuerde a quién llamar o visitar.<button class="btn btn-sec btn-block" style="margin-top:8px" onclick="cartAgregarModal()">＋ Agregar a mi cartera</button></div></div>`;
+    else { const atr=l.filter(x=>x.e.nivel!=='verde').slice(0,5);
+      html+=`<div class="card"><div class="card-h"><span>👥 Clientes a atender</span><span style="color:var(--green);cursor:pointer;font-size:12px;font-weight:600" onclick="gsSetTab('clientes')">todos ›</span></div>
+        ${atr.length?atr.map(x=>`<div class="li" onclick="openFicha('${x.c.id}')"><div style="min-width:0"><div class="li-t" style="font-size:13px">${CART_ICO[x.e.nivel]} ${esc(x.c.nombre)}</div><div class="li-s" style="color:${CART_COL[x.e.nivel]}">${esc(x.e.motivo)}</div></div><button class="btn btn-sec" style="padding:5px 9px;font-size:12px;flex-shrink:0" onclick="event.stopPropagation();openVisitaRapida('${x.c.id}')">📞</button></div>`).join('')
+          :'<div class="card-b" style="font-size:12.5px;color:var(--green);font-weight:600">✔ Toda tu cartera al día.</div>'}</div>`; }
+  }catch(e){}
+  return html;
+}
+
+function mtbHtml(nombre, propio, soloDesempeno){
   const d={ visitas:getVisitas(), clientes:getClientes(), ventas:getVentas(), cotiz:(typeof getCotiz==="function"?getCotiz():[]) }; const h=hoy();
   const x=mtbDatos(d,nombre,h,getComCfg()); const m=x.min;
   // Mensaje: qué le falta para cumplir la semana, o el reconocimiento si ya está.
@@ -93,9 +134,9 @@ function mtbHtml(nombre, propio){
       ${mtbBarra('Cotizaciones (mes)',e.cotSol,m.cot,null,m.cot*(Number(h.slice(8,10))/30),'🧾','en el mes')}
       ${x.pend?`<div style="font-size:12px;color:var(--red);font-weight:600">⏰ ${x.pend} seguimiento${x.pend>1?'s':''} vencido${x.pend>1?'s':''}</div>`:''}
     </div></div>
-    ${meta||`<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">${propio?'Todavía no tenés':'Todavía no tiene'} meta cargada para este mes.</div></div>`}
-    ${typeof mtAnioTiraHtml==='function'?mtAnioTiraHtml(nombre,propio):''}
-    ${typeof reuTableroHtml==='function'?reuTableroHtml(nombre,propio):''}
+    ${soloDesempeno?'':(meta||`<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">${propio?'Todavía no tenés':'Todavía no tiene'} meta cargada para este mes.</div></div>`)}
+    ${!soloDesempeno&&typeof mtAnioTiraHtml==='function'?mtAnioTiraHtml(nombre,propio):''}
+    ${!soloDesempeno&&typeof reuTableroHtml==='function'?reuTableroHtml(nombre,propio):''}
     ${typeof cartRepasoHtml==='function'?cartRepasoHtml(nombre,propio):''}
     <div class="card"><div class="card-h"><span>🎯 El mes, de contacto a venta</span></div><div class="card-b" style="display:flex;gap:4px">
       ${paso('clientes contactados',e.contactados)}${flecha}${paso('cotizaciones',e.cotSol)}${flecha}${paso('presentadas',e.cotPres)}${flecha}${paso('clientes con venta',e.conVenta,e.ventas?finGsFmt(e.ventas):'')}
