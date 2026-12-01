@@ -986,7 +986,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 187;
+const APP_VERSION = 188;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -4518,19 +4518,32 @@ function renderAgenda(){
   const fc=gs('agFiltroCom'); if(fc){ if(esGerente()){ fc.style.display=''; const coms=agComerciales(); fc.innerHTML='<option value="">Todos los comerciales</option>'+coms.map(c=>`<option ${_agFiltroCom===c?'selected':''}>${esc(c)}</option>`).join(''); _agFiltroCom=fc.value; } else fc.style.display='none'; }
   const com = esGerente()? _agFiltroCom : miNombre();
   const DOW=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']; const hoyStr=hoy();
-  gs('agDays').innerHTML=dias.map((d,i)=>{ const ymd=_ymd(d); let acts=getAgenda().filter(a=>a.fecha===ymd); if(com) acts=acts.filter(a=>String(a.comercial||'')===com);
+  const desde=_ymd(dias[0]), hasta=_ymd(dias[6]);
+  let semana=getAgenda().filter(a=>a.fecha>=desde && a.fecha<=hasta); if(com) semana=semana.filter(a=>String(a.comercial||'')===com);
+  // Las visitas "sin día" se guardan con la fecha del lunes: van en un bloque aparte, no como si fueran del lunes.
+  const SD=(typeof CM_SIN_DIA!=='undefined')?CM_SIN_DIA:' · sin día';
+  const esSinDia=a=>String(a.nota||'').includes(SD);
+  const origen=a=>{ try{ const o=typeof cmOrigen==='function'?cmOrigen(a):null; return o&&o<desde?o:null; }catch(e){ return null; } };
+  const item=(a,ymd)=>{ const tp=agTipo(a.tipo); const done=a.estado==='hecha'; const est=a.estancia_id?((estanciaById(a.estancia_id)||{}).nombre||''):'';
+    const nota=typeof cmNotaLimpia==='function'?cmNotaLimpia(a):String(a.nota||''); const o=origen(a);
+    const sub=`${est?'🏡 '+esc(est):''}${(est&&a.lugar)?' · ':''}${a.lugar?esc(a.lugar):''}${((est||a.lugar)&&esGerente()&&a.comercial)?' · ':''}${(esGerente()&&a.comercial)?esc(a.comercial):''}${nota?' · '+esc(nota):''}`;
+    return `<div style="display:flex;gap:8px;align-items:center;padding:7px 9px;margin:5px 8px;border-left:4px solid ${tp[2]};background:${tp[3]};border-radius:8px${done?';opacity:.5':''}">
+      <div onclick="agToggle('${a.id}')" style="cursor:pointer;font-size:18px;flex-shrink:0">${done?'✅':'⬜'}</div>
+      <div style="min-width:0;flex:1" onclick="agActModal('${ymd}','${a.id}')">
+        <div style="font-size:12px;color:var(--gray-800)${done?';text-decoration:line-through':''}">${esSinDia(a)?'':`<span style="display:inline-block;background:#fff;border:1px solid ${tp[2]};color:${tp[2]};font-weight:800;font-size:10px;padding:1px 6px;border-radius:6px;margin-right:5px">${a.hora||'--:--'}</span>`}<b>${esc(a.titulo)}</b></div>
+        ${o?`<div style="font-size:10.5px;color:#b54708;font-weight:700;margin-top:2px">↩ pendiente desde la semana del ${fmtFecha(o)}</div>`:''}
+        ${sub?`<div style="font-size:10px;color:var(--gray-500);margin-top:2px">${sub}</div>`:''}
+      </div>
+      ${canEdit()?`<div onclick="agBorrar('${a.id}')" style="cursor:pointer;color:var(--red);flex-shrink:0;padding:0 2px">🗑</div>`:''}
+    </div>`; };
+  const sinDia=semana.filter(esSinDia).sort((a,b)=>(origen(a)?0:1)-(origen(b)?0:1) || String(a.comercial||'').localeCompare(String(b.comercial||'')) || String(a.titulo||'').localeCompare(String(b.titulo||'')));
+  const nArr=sinDia.filter(origen).length;
+  const bloque=sinDia.length?`<div class="card" style="margin-bottom:8px;border-left:4px solid #b54708"><div class="card-h" style="display:flex;justify-content:space-between;align-items:center"><span>📌 Esta semana, sin día asignado · ${sinDia.length}</span>${nArr?`<span style="font-size:11px;color:#b54708;font-weight:700">${nArr} de semanas anteriores</span>`:''}</div>
+    <div style="padding:0 12px 2px;font-size:11px;color:var(--gray-500)">Están para esta semana pero sin día: conviene asignarles un día.</div>${sinDia.map(a=>item(a,a.fecha)).join('')}</div>`:'';
+  gs('agDays').innerHTML=bloque+dias.map((d,i)=>{ const ymd=_ymd(d); const acts=semana.filter(a=>a.fecha===ymd && !esSinDia(a));
     acts.sort((a,b)=>String(a.hora||'').localeCompare(String(b.hora||'')));
     const esHoy=hoyStr===ymd;
-    const items=acts.map(a=>{ const tp=agTipo(a.tipo); const done=a.estado==='hecha'; const est=a.estancia_id?((estanciaById(a.estancia_id)||{}).nombre||''):'';
-      const sub=`${est?'🏡 '+esc(est):''}${(est&&a.lugar)?' · ':''}${a.lugar?esc(a.lugar):''}${((est||a.lugar)&&esGerente()&&a.comercial)?' · ':''}${(esGerente()&&a.comercial)?esc(a.comercial):''}${a.nota?' · '+esc(a.nota):''}`;
-      return `<div style="display:flex;gap:8px;align-items:center;padding:7px 9px;margin:5px 8px;border-left:4px solid ${tp[2]};background:${tp[3]};border-radius:8px${done?';opacity:.5':''}">
-        <div onclick="agToggle('${a.id}')" style="cursor:pointer;font-size:18px;flex-shrink:0">${done?'✅':'⬜'}</div>
-        <div style="min-width:0;flex:1" onclick="agActModal('${ymd}','${a.id}')">
-          <div style="font-size:12px;color:var(--gray-800)${done?';text-decoration:line-through':''}"><span style="display:inline-block;background:#fff;border:1px solid ${tp[2]};color:${tp[2]};font-weight:800;font-size:10px;padding:1px 6px;border-radius:6px;margin-right:5px">${a.hora||'--:--'}</span><b>${esc(a.titulo)}</b></div>
-          ${sub?`<div style="font-size:10px;color:var(--gray-500);margin-top:2px">${sub}</div>`:''}
-        </div>
-        ${canEdit()?`<div onclick="agBorrar('${a.id}')" style="cursor:pointer;color:var(--red);flex-shrink:0;padding:0 2px">🗑</div>`:''}
-      </div>`; }).join('') || '<div style="font-size:11px;color:var(--gray-400);padding:8px 12px;text-align:center">Sin actividades</div>';
+    const items=acts.map(a=>item(a,ymd)).join('') || '<div style="font-size:11px;color:var(--gray-400);padding:8px 12px;text-align:center">Sin actividades</div>';
     return `<div class="card" style="margin-bottom:8px"><div class="card-h" style="display:flex;justify-content:space-between;align-items:center;${esHoy?'color:var(--green)':''}"><span>${DOW[i]} ${fmtFecha(ymd).slice(0,5)}${esHoy?' · hoy':''}</span>${canEdit()?`<span onclick="agActModal('${ymd}','')" style="cursor:pointer;color:var(--green);font-weight:700;font-size:16px">＋</span>`:''}</div>${items}</div>`;
   }).join('');
 }
@@ -4573,7 +4586,13 @@ function agPrint(){
   const com = esGerente()? _agFiltroCom : miNombre();
   const DOW=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']; const hoyStr=hoy();
   const base=`${location.origin}${location.pathname.replace(/[^/]*$/,'')}logo.jpg`;
-  const cols=dias.map((d,i)=>{ const ymd=_ymd(d); let acts=getAgenda().filter(a=>a.fecha===ymd); if(com) acts=acts.filter(a=>String(a.comercial||'')===com); acts.sort((a,b)=>String(a.hora||'').localeCompare(String(b.hora||'')));
+  // Igual que en pantalla: las "sin día" van en un bloque aparte, no en el lunes.
+  const SD=(typeof CM_SIN_DIA!=='undefined')?CM_SIN_DIA:' · sin día', esSD=a=>String(a.nota||'').includes(SD);
+  const d0=_ymd(dias[0]), d6=_ymd(dias[6]);
+  let sdl=getAgenda().filter(a=>a.fecha>=d0 && a.fecha<=d6 && esSD(a)); if(com) sdl=sdl.filter(a=>String(a.comercial||'')===com);
+  const orig=a=>{ try{ const o=typeof cmOrigen==='function'?cmOrigen(a):null; return o&&o<d0?o:null; }catch(e){ return null; } };
+  const sinDiaHtml=sdl.length?`<div style="border:1px solid #f5c58a;background:#fffaeb;border-radius:7px;padding:6px 9px;margin-bottom:8px;font-size:11px"><b>📌 Esta semana, sin día asignado (${sdl.length})</b> — ${sdl.map(a=>`${a.estado==='hecha'?'✓ ':''}${esc(a.titulo)}${(esGerente()&&!com&&a.comercial)?' ('+esc(a.comercial)+')':''}${orig(a)?' <span style="color:#b54708">↩ desde '+fmtFecha(orig(a)).slice(0,5)+'</span>':''}`).join(' · ')}</div>`:'';
+  const cols=dias.map((d,i)=>{ const ymd=_ymd(d); let acts=getAgenda().filter(a=>a.fecha===ymd && !esSD(a)); if(com) acts=acts.filter(a=>String(a.comercial||'')===com); acts.sort((a,b)=>String(a.hora||'').localeCompare(String(b.hora||'')));
     const esHoy=ymd===hoyStr;
     const blocks=acts.map(a=>{ const tp=agTipo(a.tipo); const est=a.estancia_id?((estanciaById(a.estancia_id)||{}).nombre||''):''; const done=a.estado==='hecha';
       const sub=`${est?esc(est):''}${(est&&a.lugar)?' · ':''}${a.lugar?esc(a.lugar):''}${(esGerente()&&!com&&a.comercial)?' · '+esc(a.comercial):''}`;
@@ -4602,6 +4621,7 @@ function agPrint(){
   </style></head><body><div class="wrap">
    <div class="hd"><img src="${base}" onerror="this.style.display='none'"><div><div class="t1">Agenda semanal</div><div class="t2">${esc(titulo)} · ${esc(quien)}</div></div></div>
    <div class="leg">${legend}</div>
+   ${sinDiaHtml}
    <div class="grid">${cols}</div>
    <div class="noprint" style="display:flex;gap:8px;justify-content:center;margin-top:18px">
      <button onclick="guardarPDF(this)" style="background:#16a34a;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">📄 Guardar PDF</button>
