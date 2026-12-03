@@ -106,13 +106,15 @@ function gsRenderGestion(){
   } else if(_gst.tab==='desempeno'){
     // Todo lo que no es del día a día: barras de la semana, ranking, desafíos, embudo, alertas y el detalle.
     cuerpo=mtbHtml(yo,true,true)+'<div id="gsPerf"></div>';
+  } else if(_gst.tab==='plan'){
+    cuerpo=(typeof planHtml==='function'?planHtml(yo,true):'');
   } else if(_gst.tab==='tablero'){
     cuerpo=mtbSimpleHtml(yo);
   } else {
     cuerpo=gsSemanaHtml(yo,true);
   }
   el.innerHTML=`<button class="btn btn-primary btn-block" style="font-size:16px;padding:13px;margin-bottom:10px" onclick="openVisitaRapida()">⚡ Registrar visita o contacto</button>
-    ${_gst.tab==='tablero'?'':gsKpis(yo)}${gsTabs(_gst.tab,[['tablero','🏁 Mi tablero'],['semana','📅 Mi semana'],['clientes','🏡 Mis clientes'],['desempeno','📈 Mi desempeño']],'gsSetTab')}${cuerpo}`;
+    ${_gst.tab==='tablero'?'':gsKpis(yo)}${gsTabs(_gst.tab,[['tablero','🏁 Mi tablero'],['plan','🎯 Mi plan'],['semana','📅 Mi semana'],['clientes','🏡 Mis clientes'],['desempeno','📈 Mi desempeño']],'gsSetTab')}${cuerpo}`;
   if(_gst.tab==='desempeno'){ _cmPf={ nombre:yo, desde:cmSemana(hoy()).desde, dest:'gsPerf' }; cmPerfPintar(); }
 }
 // Semana de un comercial: vencidos + agenda (con lo hecho) + pedidos de cotización.
@@ -206,7 +208,7 @@ function gsRenderGestCom(){
     const d=gsDatos(), h=hoy(), lun=cmSemana(h).desde, cfg=getComCfg(); const coms=cmComerciales();
     let fm=[]; try{ fm=rankingMes(d.ventas,getMetas(),h.slice(0,7),_finComDe,finGs); }catch(e){}
     const sc=(ok,mid)=>ok?'var(--green)':(mid?'#b54708':'var(--red)');
-    cuerpo=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:-4px 0 6px"><span style="color:#7a2e0e;cursor:pointer;font-size:12px;font-weight:700" onclick="vcElegir()">👁 Ver la app como un comercial</span><span style="color:var(--green);cursor:pointer;font-size:12px;font-weight:600" onclick="cmMinModal()">⚙ Mínimos y fecha de exigencia</span></div>`+coms.map(n=>{
+    cuerpo=(typeof planEquipoHtml==='function'?planEquipoHtml():'')+`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:-4px 0 6px"><span style="color:#7a2e0e;cursor:pointer;font-size:12px;font-weight:700" onclick="vcElegir()">👁 Ver la app como un comercial</span><span style="color:var(--green);cursor:pointer;font-size:12px;font-weight:600" onclick="cmMinModal()">⚙ Mínimos y fecha de exigencia</span></div>`+coms.map(n=>{
       const min=cmMinimo(cfg,n), sem=cmVisitasSemana(d.visitas,n,h), pend=cmPendientes(d.clientes,n,h).length;
       const pa=cmDesempeno(d,n,cmAddDias(lun,-7)).t, ps=cmDesempeno(d,n,lun).t, p8=cmDesempeno(d,n,cmAddDias(lun,-49),cmAddDias(lun,6)).t;
       const f=fm.find(x=>cmMismo(x.comercial,n)); const k=(l,v,col)=>`<div style="flex:1;min-width:64px"><div style="font-size:9.5px;color:var(--gray-500);font-weight:700">${l}</div><div style="font-size:15px;font-weight:800;color:${col||'var(--gray-800)'}">${v}</div></div>`;
@@ -254,9 +256,10 @@ function gsRenderGestComDet(){
   let cuerpo='';
   if(_gst.ctab==='clientes') cuerpo=gsCliLista(n,_gst.dq||'',_gst.dfiltro||'todos','gsDetFiltro','gsDetBuscar',false);
   else if(_gst.ctab==='desempeno') cuerpo='<div id="gsDetPerf"></div>';
+  else if(_gst.ctab==='plan') cuerpo=(typeof planHtml==='function'?planHtml(n,false):'');
   else if(_gst.ctab==='tablero') cuerpo=mtbHtml(n,false);
   else cuerpo=gsSemanaHtml(n,false);
-  el.innerHTML=(_gst.ctab==='tablero'?'':gsKpis(n))+gsTabs(_gst.ctab,[['tablero','🏁 Tablero'],['semana','📅 Su semana'],['clientes','🏡 Sus clientes'],['desempeno','📈 Desempeño']],'gsSetCTab')+cuerpo;
+  el.innerHTML=(_gst.ctab==='tablero'?'':gsKpis(n))+gsTabs(_gst.ctab,[['tablero','🏁 Tablero'],['plan','🎯 Plan'],['semana','📅 Su semana'],['clientes','🏡 Sus clientes'],['desempeno','📈 Desempeño']],'gsSetCTab')+cuerpo;
   if(_gst.ctab==='desempeno'){ _cmPf={ nombre:n, desde:cmSemana(hoy()).desde, dest:'gsDetPerf' }; cmPerfPintar(); }
 }
 

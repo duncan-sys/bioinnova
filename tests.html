@@ -56,6 +56,7 @@ function pushPricingCfg(){}
 <script src="js/costeo.js"></script>
 <script src="js/metas.js"></script>
 <script src="js/cartera.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/finexport.js"></script>
 <script src="js/comercial.js"></script>
 <script src="js/gestion.js"></script>
@@ -904,6 +905,48 @@ test('mtbDatos: 3 contactos en 60 días sin cotización ni venta → repetido; c
   eq(x.repetidos.map(r=>r.id).join(','),'M1'); eq(x.repetidos[0].n,3); });
 test('mtbDatos: compró en el año y hace 45+ días sin contacto → dormido', ()=>{ const x=mtbDatos(MD,'Ana','2026-11-26',{}); eq(x.dormidos.map(r=>r.id).join(','),'M3'); });
 test('mtbMinimos: toma los mínimos configurados por el gerente', ()=>{ const m=mtbMinimos({min_semana:6,min_llamadas:12,min_cotiz_mes:5},'Ana'); eq(m.vis,6); eq(m.llam,12); eq(m.cot,5); });
+
+// ── Plan del mes del comercial (js/plan.js) ─────────────────────────────────
+grupo('Plan del mes del comercial');
+test('planMontoItem: con productos suma kg × precio; sin productos usa el monto escrito', ()=>{
+  eq(planMontoItem({monto:5000000,productos:[{n:'A',kg:1000,pkg:4000},{n:'B',kg:500,pkg:3000}]}),5500000);
+  eq(planMontoItem({monto:5000000,productos:[]}),5000000);
+  eq(planMontoItem({monto:7000000,productos:[{n:'A',kg:0,pkg:4000}]}),7000000);   // producto sin kg no cuenta
+});
+test('planSuma: totales por probabilidad (sin probabilidad cuenta como "a trabajar")', ()=>{
+  const t=planSuma([{monto:10,prob:'seguro'},{monto:20,prob:'probable'},{monto:5},{monto:1,prob:'trabajar'}]);
+  eq(t.total,36); eq(t.seguro,10); eq(t.probable,20); eq(t.trabajar,6); eq(t.n,4);
+});
+test('planEstadoItem: vendido desde el 95%, parcial, pendiente en curso, no vendido al cerrar', ()=>{
+  eq(planEstadoItem(95,100,false),'vendido'); eq(planEstadoItem(50,100,false),'parcial'); eq(planEstadoItem(0,100,false),'pendiente'); eq(planEstadoItem(0,100,true),'no');
+});
+const PV=[
+  {fecha:'2026-12-03',cliente_id:'K1',cliente:'Uno',comercial:'Ana',monto:60},
+  {fecha:'2026-12-10',cliente_id:'K1',cliente:'Uno',comercial:'Ana',monto:40},
+  {fecha:'2026-12-05',cliente_id:'',cliente:'Prospecto SA',comercial:'Ana',monto:30},
+  {fecha:'2026-12-06',cliente_id:'K9',cliente:'Nueve',comercial:'Ana',monto:25},
+  {fecha:'2026-12-06',cliente_id:'K2',cliente:'Dos',comercial:'Beto',monto:99},
+  {fecha:'2026-11-28',cliente_id:'K2',cliente:'Dos',comercial:'Ana',monto:70}
+];
+const PP={mes:'2026-12',items:[{id:'a',cliente_id:'K1',cliente:'Uno',monto:100,prob:'seguro'},{id:'b',cliente_id:'',cliente:'Prospecto SA',monto:50,prob:'probable'},{id:'c',cliente_id:'K2',cliente:'Dos',monto:80,prob:'trabajar'}]};
+test('planCruce: cada línea contra lo facturado al cliente en el mes; el resto queda "fuera del plan"', ()=>{
+  const c=planCruce(PP,PV,'Ana','2026-12',v=>v.comercial,null,'2026-12-15');
+  eq(c.items.map(x=>x.estado).join(','),'vendido,parcial,vendido');   // K2 lo facturó otro comercial: igual cuenta para el cliente
+  eq(c.items[0].vendido,100); eq(c.items[1].vendido,30); eq(c.items[2].vendido,99);
+  eq(c.planificado,230); eq(c.facturado,155); eq(c.fueraTotal,25); eq(c.fuera[0].cliente_id,'K9'); eq(c.nVend,3);
+});
+test('planCruce: con el mes cerrado lo que no se vendió queda "no vendido"', ()=>{
+  const c=planCruce({mes:'2026-11',items:[{id:'x',cliente_id:'K5',cliente:'Cinco',monto:10}]},PV,'Ana','2026-11',v=>v.comercial,null,'2026-12-01');
+  eq(c.items[0].estado,'no'); eq(c.cerrado,true); eq(c.fueraTotal,70);
+});
+test('planFijarInicial: se congela desde el día 1 del mes, una sola vez, y no antes', ()=>{
+  const p={mes:'2027-01',items:[{cliente_id:'K1',cliente:'Uno',monto:100,prob:'seguro'}]};
+  eq(planFijarInicial(p,'2026-12-28'),false); eq(p.inicial,undefined);
+  eq(planFijarInicial(p,'2027-01-02','T'),true); eq(p.inicial.length,1); eq(p.inicial[0].monto,100); eq(p.inicial_ts,'T');
+  p.items[0].monto=200; eq(planFijarInicial(p,'2027-01-10'),false); eq(p.inicial[0].monto,100);
+  eq(planFijarInicial({mes:'2027-01',items:[]},'2027-01-05'),false);   // un plan vacío no se congela
+});
+test('planYmSuma cruza el año', ()=>{ eq(planYmSuma('2026-12',1),'2027-01'); eq(planYmSuma('2027-01',-2),'2026-11'); });
 
 // ── Salida ──────────────────────────────────────────────────────────────────
 document.getElementById('res').innerHTML = OUT.join('') +
