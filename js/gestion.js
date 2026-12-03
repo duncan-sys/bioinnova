@@ -51,7 +51,7 @@ function gsGrandesSinContacto(d, hoyIso, dias){
 
 // ── datos y estado ──
 function gsDatos(){ return { clientes:getClientes(), visitas:getVisitas(), ventas:getVentas(), agenda:getAgenda(), cotiz:(typeof getCotiz==='function'?getCotiz():[]) }; }
-let _gst={ tab:'tablero', q:'', filtro:'todos', nombre:'', gtab:'bandeja', ctab:'tablero', cq:'', cfiltro:'todos', ccom:'' };
+let _gst={ tab:'inicio', q:'', filtro:'todos', nombre:'', gtab:'bandeja', ctab:'tablero', cq:'', cfiltro:'todos', ccom:'' };
 
 function gsInyectar(){
   const home=gs('sHome'); if(!home || gs('sGestion')) return; const cont=home.parentNode;
@@ -95,11 +95,55 @@ function gsCliLista(nombre, q, filtro, fnFiltro, fnBuscar, mostrarCom){
 //  MI GESTIÓN (comercial)
 // ══════════════════════════════════════════════════════════
 function openGestion(tab){ if(!puedeVer('visita')){ showToast('Sin permiso'); return; } if(tab) _gst.tab=tab; showScreen('sGestion','Mi gestión',cmYo()||'',true); gsRenderGestion(); }
-function gsSetTab(t){ _gst.tab=t; gsRenderGestion(); }
+function gsSetTab(t){ _gst.tab=t; gsRenderGestion(); try{ window.scrollTo(0,0); }catch(e){} }
+// Cada sección de Mi gestión sabe a cuál volver (← Volver sube un nivel antes de salir de la pantalla).
+const GS_PADRE={ semana:'inicio', metas:'inicio', plan:'metas', desempeno:'inicio', clientes:'inicio' };
+const GS_TIT={ semana:'📅 Mi semana', metas:'🎯 Metas', plan:'🛠 Armar mis ventas del mes', desempeno:'📈 Performance', clientes:'🏡 Mis clientes' };
+function gsMigaHtml(t){ const p=GS_PADRE[t]; if(!p) return ''; const lbl=p==='inicio'?'Mi gestión':GS_TIT[p].replace(/^\S+\s/,'');
+  return `<div style="display:flex;align-items:center;gap:8px;margin:2px 0 10px"><button class="btn btn-sec" style="padding:6px 10px;font-size:12px" onclick="gsSetTab('${p}')">← ${esc(lbl)}</button><b style="font-size:16px">${GS_TIT[t]}</b></div>`; }
+// Botón grande del menú de Mi gestión.
+function gsBoton(ico, tit, sub, fn, col){ return `<div class="tile" onclick="${fn}" style="text-align:left;padding:14px 12px${col?';border-left:4px solid '+col:''}"><div class="ico">${ico}</div><div class="tlab">${tit}</div><div class="tsub">${sub}</div></div>`; }
+function gsMenuHtml(yo){
+  const h=hoy(), ym=h.slice(0,7), d=gsDatos(), min=cmMinimo(getComCfg(),yo);
+  let html='';
+  try{ if(typeof cmtComercialHtml==='function') html+=cmtComercialHtml(yo); }catch(e){}
+  try{ if(typeof reuTableroHtml==='function') html+=reuTableroHtml(yo,true); }catch(e){}
+  html+=gsKpis(yo);
+  // Subtítulos con el dato del momento.
+  let sSem='agenda, visitas e informe', sMet='meta del mes y del año', sPer='visitas, cotizaciones y ventas', sCli='tu cartera';
+  try{ const hoyN=getAgenda().filter(a=>cmMismo(a.comercial,yo) && a.fecha===h && !cmEsSinDia(a) && a.estado!=='hecha').length; sSem=`hoy ${hoyN} agendada${hoyN!==1?'s':''} · ${cmVisitasSemana(d.visitas,yo,h)}/${min} visitas`; }catch(e){}
+  try{ const f=rankingMes(d.ventas,getMetas(),ym,_finComDe,finGs).find(x=>cmMismo(x.comercial,yo)); if(f&&f.meta>0) sMet=`${finMesLbl(ym)}: ${Math.round((f.pct||0)*100)}% de la meta`; }catch(e){}
+  try{ if(typeof planDe==='function'){ const p=planDe(yo,ym); if(!p || !(p.items||[]).length) sMet+=' · falta armar el plan'; } }catch(e){}
+  try{ const t=cmDesempeno(d,yo,cmAddDias(cmSemana(h).desde,-7)).t; if(t.agendados) sPer=`semana pasada: ${cmPct(t.pctAgenda)} de la agenda`; }catch(e){}
+  try{ if(typeof cartEstados==='function'){ const n=cartEstados(yo).filter(x=>x.e.nivel!=='verde').length; sCli=n?`${n} para atender`:'todo al día'; } else { const n=cmPendientes(d.clientes,yo,h).length; if(n) sCli=n+' vencidos'; } }catch(e){}
+  html+=`<div class="tiles" style="margin-bottom:12px">${gsBoton('📅','Mi semana',sSem,"gsSetTab('semana')")}${gsBoton('🎯','Metas',sMet,"gsSetTab('metas')")}${gsBoton('📈','Performance',sPer,"gsSetTab('desempeno')")}${gsBoton('🏡','Mis clientes',sCli,"gsSetTab('clientes')")}</div>`;
+  const extra=[];
+  if(typeof verViat==='function' && verViat()) extra.push(`<button class="btn btn-sec" style="flex:1" onclick="openViaticos()">🧾 Viáticos</button>`);
+  if(puedeVer('campo') && typeof openCampo==='function') extra.push(`<button class="btn btn-sec" style="flex:1" onclick="openCampo()">🔬 Salidas de campo</button>`);
+  if(extra.length) html+=`<div style="display:flex;gap:8px">${extra.join('')}</div>`;
+  return html;
+}
+function gsMetasHtml(yo){
+  const ym=hoy().slice(0,7); let html='';
+  try{ const f=rankingMes(getVentas(),getMetas(),ym,_finComDe,finGs).find(r=>cmMismo(r.comercial,yo)); if(f){ const pv=_mtVista; _mtVista='mes'; html+=_mtMiCardHtml(f,ym,ymParse(ym),''); _mtVista=pv; } }catch(e){}
+  if(!html) html='<div class="card"><div class="card-b" style="font-size:12px;color:var(--gray-500)">Todavía no tenés meta cargada para este mes.</div></div>';
+  // Armar las ventas del mes (el plan): lo que dice hoy y el botón para entrar.
+  if(typeof planDe==='function'){
+    let r='Todavía no armaste el plan de '+finMesLbl(ym)+': listá a qué clientes les vas a vender y cuánto.', col='#b54708';
+    try{ const p=planDe(yo,ym), t=planSuma((p&&p.items)||[]), meta=planMeta(yo,ym);
+      if(t.total>0){ col=(meta>0&&t.total>=meta)?'var(--green)':'#b54708';
+        r=`Plan de ${finMesLbl(ym)}: <b>₲ ${Math.round(t.total).toLocaleString('es-PY')}</b> en ${t.n} cliente${t.n!==1?'s':''}, seguro ₲ ${Math.round(t.seguro).toLocaleString('es-PY')}${meta>0?` · cubre el <b style="color:${col}">${Math.round(t.total/meta*100)}%</b> de la meta`:''}.`; } }catch(e){}
+    html+=`<div class="card" style="border-left:4px solid ${col}"><div class="card-b"><div style="font-size:13px;margin-bottom:8px">${r}</div><button class="btn btn-primary btn-block" onclick="gsSetTab('plan')">🛠 Armar mis ventas del mes</button></div></div>`;
+  }
+  try{ if(typeof mtAnioTiraHtml==='function') html+=mtAnioTiraHtml(yo,true); }catch(e){}
+  return html;
+}
 function gsSetFiltro(f){ _gst.filtro=f; gsRenderGestion(); }
 function gsBuscar(q){ _gst.q=q; clearTimeout(gsBuscar._t); gsBuscar._t=setTimeout(()=>{ gsRenderGestion(); const i=document.querySelector('#sGestionBody input[type=search]'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250); }
 function gsRenderGestion(){
   const yo=cmYo(); const el=gs('sGestionBody'); if(!el) return;
+  // 'tablero' era la pantalla de entrada anterior: hoy es el menú.
+  if(_gst.tab==='tablero' || !GS_PADRE[_gst.tab]) _gst.tab='inicio';
   let cuerpo='';
   if(_gst.tab==='clientes'){
     cuerpo=`<div class="row2" style="margin-bottom:8px"><button class="btn btn-primary" onclick="cartAgregarModal()">＋ Agregar a mi cartera</button><button class="btn btn-sec" onclick="cmNuevoClienteFicha()">＋ Cliente nuevo</button></div>`+gsCliLista(yo,_gst.q,_gst.filtro,'gsSetFiltro','gsBuscar',false);
@@ -108,13 +152,15 @@ function gsRenderGestion(){
     cuerpo=mtbHtml(yo,true,true)+'<div id="gsPerf"></div>';
   } else if(_gst.tab==='plan'){
     cuerpo=(typeof planHtml==='function'?planHtml(yo,true):'');
-  } else if(_gst.tab==='tablero'){
-    cuerpo=mtbSimpleHtml(yo);
+  } else if(_gst.tab==='metas'){
+    cuerpo=gsMetasHtml(yo);
+  } else if(_gst.tab==='semana'){
+    cuerpo=`<div class="row2" style="margin-bottom:10px"><button class="btn btn-sec" onclick="openPlanSemana()">🗓 Planificar la semana</button>${puedeVer('semanal')?`<button class="btn btn-sec" onclick="openSemanal()">🗓️ Informe semanal</button>`:''}</div>`+gsSemanaHtml(yo,true);
   } else {
-    cuerpo=gsSemanaHtml(yo,true);
+    cuerpo=gsMenuHtml(yo);
   }
   el.innerHTML=`<button class="btn btn-primary btn-block" style="font-size:16px;padding:13px;margin-bottom:10px" onclick="openVisitaRapida()">⚡ Registrar visita o contacto</button>
-    ${_gst.tab==='tablero'?'':gsKpis(yo)}${gsTabs(_gst.tab,[['tablero','🏁 Mi tablero'],['plan','🎯 Mi plan'],['semana','📅 Mi semana'],['clientes','🏡 Mis clientes'],['desempeno','📈 Mi desempeño']],'gsSetTab')}${cuerpo}`;
+    ${gsMigaHtml(_gst.tab)}${cuerpo}`;
   if(_gst.tab==='desempeno'){ _cmPf={ nombre:yo, desde:cmSemana(hoy()).desde, dest:'gsPerf' }; cmPerfPintar(); }
 }
 // Semana de un comercial: vencidos + agenda (con lo hecho) + pedidos de cotización.
