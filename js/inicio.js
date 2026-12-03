@@ -54,7 +54,7 @@ function inPendientes(){
     const sin = cmComerciales().filter(n => { const p = planDe(n, ym); return !p || !(p.items || []).length; });
     if (sin.length) l.push(['🎯', `${sin.length} comercial${sin.length !== 1 ? 'es' : ''} sin plan de ventas de ${finMesLbl(ym)}`, "_gst.gtab='equipo';openGestCom()", 'var(--gray-500)']); } } catch (e) {}
   try { if (typeof getOTs === 'function' && puedeVer('ot')){ const n = getOTs().filter(o => o.estado !== 'producida').length;
-    if (n) l.push(['🏭', `${n} OT sin producir`, "openOTList()", 'var(--gray-500)']); } } catch (e) {}
+    if (n) l.push(['🏭', `${n} OT sin producir`, "openOTList(true)", 'var(--gray-500)']); } } catch (e) {}
   return l;
 }
 

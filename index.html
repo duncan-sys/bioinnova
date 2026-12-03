@@ -216,7 +216,7 @@ textarea{resize:vertical;min-height:66px}
   <!-- ÓRDENES DE TRABAJO -->
   <div class="screen" id="sOT">
     <button class="btn btn-primary btn-block" id="btnNuevaOT" style="margin-bottom:10px" onclick="nuevaOT()">＋ Nueva orden de trabajo</button>
-    <div style="margin-bottom:10px"><input type="search" id="otBuscar" placeholder="🔎 Buscar (producto, lote, cliente)…" oninput="renderOTList()"></div>
+    <div style="margin-bottom:10px"><input type="search" id="otBuscar" placeholder="🔎 Buscar (producto, lote, cliente)…" oninput="renderOTList()"></div><div id="otFiltroPend" style="margin:-4px 0 10px"></div>
     <div class="card"><div class="card-h"><span>Órdenes de trabajo</span><span id="otCount" style="font-weight:500;color:var(--gray-400)"></span></div><div id="otList"></div></div>
   </div>
 
@@ -1003,7 +1003,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 195;
+const APP_VERSION = 196;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -2918,11 +2918,15 @@ function getOTs(){ return getArr('bio:ot'); }
 function saveOTs(a){ setArr('bio:ot',a); }
 function otBase(){ return Number(localStorage.getItem('bio:otbase'))||34; }
 function otNextNum(){ const nums=getOTs().map(o=>Number(o.num)||0); const mx=nums.length?Math.max.apply(null,nums):0; return Math.max(otBase(), mx+1); }
-function openOTList(){ if(!esPlanta()){ showToast('Sin permiso'); return; } showScreen('sOT','Órdenes de Trabajo','Producción',true); gs('btnNuevaOT').style.display=esPlanta()?'':'none'; renderOTList(); }
+let _otSoloPend=false;
+function openOTList(soloPend){ if(!esPlanta()){ showToast('Sin permiso'); return; } _otSoloPend=!!soloPend; showScreen('sOT','Órdenes de Trabajo','Producción',true); gs('btnNuevaOT').style.display=esPlanta()?'':'none'; renderOTList(); }
 function renderOTList(){
   const q=(gs('otBuscar').value||'').trim().toLowerCase();
   let ots=getOTs().slice().sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||'')));
+  const nPend=ots.filter(o=>o.estado!=='producida').length;
+  if(_otSoloPend) ots=ots.filter(o=>o.estado!=='producida');
   if(q) ots=ots.filter(o=>((o.producto_nom||'')+' '+(o.lote||'')+' '+(o.cliente||'')+' '+o.num).toLowerCase().includes(q));
+  if(gs('otFiltroPend')) gs('otFiltroPend').innerHTML=`<label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" ${_otSoloPend?'checked':''} onchange="_otSoloPend=this.checked;renderOTList()"> Solo las sin producir (${nPend})</label>`;
   gs('otCount').textContent=ots.length?ots.length+' OT':'';
   gs('otList').innerHTML=ots.length? ots.map(o=>`<div class="li" onclick="verOT('${o.id}')"><div style="min-width:0"><div class="li-t">OT N° ${o.num} · ${esc(o.producto_nom)}${o.estado==='producida'?' <span style="color:var(--green)">✅</span>':''}</div><div class="li-s">${fmtFecha(o.fecha)} · ${(o.kg||0).toLocaleString('es-PY')} kg · ${o.bolsas} bolsas${o.lote?' · '+esc(o.lote):''}</div></div><div class="li-chev">›</div></div>`).join('') : '<div class="empty">Sin órdenes. Tocá ＋ Nueva orden de trabajo.</div>';
 }
@@ -3028,13 +3032,14 @@ function guardarOT(imprimir){
   const bolsaC = corr ? (gs('otBolsaSel')?gs('otBolsaSel').value:'') : otSugerido(f,'Envase');
   const etiqC  = corr ? (gs('otEtiqSel')?gs('otEtiqSel').value:'') : otSugerido(f,'Etiqueta');
   const r=otCalcularFull(f, kg, secuPct, bolsaC, etiqC);
+  const _otPrev=editOTId?getOTs().find(x=>x.id===editOTId):null;
   const o={ id: editOTId||('OT-'+Date.now()), num: Number(gs('otNum').value)||otNextNum(),
     fecha:gs('otFecha').value||hoy(), producto_cod:f.c||'', producto_nom:f.n, kg_bolsa:plKgBolsa(f),
     kg, bolsas:r.bolsas, lote:gs('otLote').value.trim(), cliente:gs('otCliente').value.trim(), comercial:gs('otComercial').value.trim(),
-    insumos:r.lineas, estado:'abierta', ts:new Date().toISOString(), pending:true };   // la bolsa y la etiqueta elegidas viajan dentro de insumos: no hacen falta columnas nuevas
+    insumos:r.lineas, estado:(_otPrev&&_otPrev.estado==='producida')?'producida':'abierta', ts:new Date().toISOString(), pending:true };   // editar una OT ya producida NO la vuelve a abrir (v196)   // la bolsa y la etiqueta elegidas viajan dentro de insumos: no hacen falta columnas nuevas
   let ots=getOTs(); if(editOTId){ ots=ots.map(x=>x.id===editOTId?o:x); } else { ots.unshift(o); }
   saveOTs(ots); cloudPush('ot', o); editOTId=null;
-  showToast('✓ OT guardada');
+  showToast((_otPrev&&_otPrev.estado==='producida')?'✓ OT guardada · sigue producida (los insumos ya descontados no se recalculan)':'✓ OT guardada', 4000);
   if(imprimir) otPrint(o.id);
   openOTList();
 }
