@@ -987,7 +987,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 193;
+const APP_VERSION = 194;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -4162,6 +4162,12 @@ const CAT_GAR = [
  // Planilla "HiperPrecoz 24 – Formulación MS/MN" del 28-10-2026, sin DCAD, FDN ni NNP.
  {k:'BAL024', nom:'DESMAMANTE PRECOZ 24% CL - 40KG', linea:'Balanceados',
   comp:[['Materia seca','89,07','%'],['NDT','82,87','%'],['Extracto etéreo','4,55','%'],['Almidón','29,70','%'],['PB','24,50','%'],['PDR','13,08','%'],['PDR','53,39','% PB'],['Calcio','0,90','%'],['Fósforo','0,54','%'],['Magnesio','0,31','%'],['Potasio','1,15','%'],['Sodio','0,22','%'],['Cloro','0,34','%'],['Azufre','0,42','%'],['Cenizas','6,23','%'],['Cobalto','1,08','mg/kg'],['Cobre','37,80','mg/kg'],['Cromo','0,38','mg/kg'],['Hierro','145,25','mg/kg'],['Manganeso','117,37','mg/kg'],['Selenio','1,39','mg/kg'],['Iodo','1,03','mg/kg'],['Zinc','194,47','mg/kg'],['Vit A','6790','UI/kg'],['Vit D','1360','UI/kg'],['Vit E','9,45','UI/kg'],['Monensina sódica','44,91','mg/kg'],['Saccharomyces cerevisiae','0,09','10⁹ UFC/kg']]},
+
+ // BAL004 Bio Alta Fibra 40% (BAL004-Z lleva la misma ficha). Informe RLM de JV Nutrición del 26-11-2026,
+ // base tal cual (MN). Lleva urea: va el NNP equiv. proteico. Por ser "Alta Fibra" SÍ va la FDN (Martín, 03-12-2026);
+ // sin DCAD ni PC-FDN. PDR % PB calculado (11,38 / 18,29 en MS). El Prymix P1G AS no declara vitaminas ni levadura.
+ {k:'BAL004', nom:'BIO ALTA FIBRA 40% - 40KG', linea:'Balanceados', peso:'40 kg',
+  comp:[['Materia seca','90,14','%'],['NDT','67,66','%'],['Extracto etéreo','4,26','%'],['Almidón','17,06','%'],['PB','16,49','%'],['PDR','10,26','%'],['PDR','62,22','% PB'],['NNP equiv. proteico','55,07','g/kg'],['FDN','35,96','%'],['Calcio','1,24','%'],['Fósforo','0,38','%'],['Magnesio','0,26','%'],['Potasio','0,86','%'],['Sodio','0,18','%'],['Cloro','0,27','%'],['Azufre','0,26','%'],['Cenizas','7,27','%'],['Cobalto','0,81','mg/kg'],['Cobre','27,83','mg/kg'],['Cromo','0,37','mg/kg'],['Hierro','307,49','mg/kg'],['Manganeso','88,00','mg/kg'],['Selenio','1,04','mg/kg'],['Iodo','0,77','mg/kg'],['Zinc','148,17','mg/kg'],['Monensina sódica','33,64','mg/kg']]},
 
  // La ficha "CONFIPESO 4" del catálogo es la del Confi 4 y vale para las dos
  // versiones: SL sin levadura y CL con levadura (Martín, 21-10-2026).
