@@ -1003,7 +1003,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 198;
+const APP_VERSION = 199;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -4193,9 +4193,9 @@ const CAT_GAR = [
   comp:[['Materia seca','90,14','%'],['NDT','67,66','%'],['Extracto etéreo','4,26','%'],['Almidón','17,06','%'],['PB','16,49','%'],['PDR','10,26','%'],['PDR','62,22','% PB'],['NNP equiv. proteico','55,07','g/kg'],['FDN','35,96','%'],['Calcio','1,24','%'],['Fósforo','0,38','%'],['Magnesio','0,26','%'],['Potasio','0,86','%'],['Sodio','0,18','%'],['Cloro','0,27','%'],['Azufre','0,26','%'],['Cenizas','7,27','%'],['Cobalto','0,81','mg/kg'],['Cobre','27,83','mg/kg'],['Cromo','0,37','mg/kg'],['Hierro','307,49','mg/kg'],['Manganeso','88,00','mg/kg'],['Selenio','1,04','mg/kg'],['Iodo','0,77','mg/kg'],['Zinc','148,17','mg/kg'],['Monensina sódica','33,64','mg/kg']]},
  // Bioinnova Premix DC (producto de tercero, TER-001): informe RLM "Premix Don Chiquito (micro+vit) 1" de JV Nutrición
  // del 30-11-2026. Es 100 % materia seca, así que MS = MN. Sin DCAD ni NNP (criterio de Martín). Micros en mg/kg (= ppm),
- // vitaminas A y D en UI/kg (kUI × 1000). Va también por nombre, por si el producto cambia de código.
+ // vitaminas en KUI/kg, como el informe (Martín, 03-12-2026). Va también por nombre, por si el producto cambia de código.
  {k:'TER-001', re:/premix\s*dc\b/i, nom:'BIOINNOVA PREMIX DC - 25KG', linea:'Núcleo', peso:'25 kg',
-  comp:[['Macrominerales'],['Calcio','0,08','%'],['Sodio','0,10','%'],['Azufre','13,23','%'],['Microminerales'],['Cobalto','4.179,00','mg/kg'],['Cobre','77.698,50','mg/kg'],['Manganeso','155.642,50','mg/kg'],['Selenio','1.276,80','mg/kg'],['Iodo','5.016,50','mg/kg'],['Vitaminas'],['Vitamina A','12.800.000','UI/kg'],['Vitamina D','2.560.000','UI/kg'],['Vitamina E','86.500','UI/kg']]},
+  comp:[['Macrominerales'],['Calcio','0,08','%'],['Sodio','0,10','%'],['Azufre','13,23','%'],['Microminerales'],['Cobalto','4.179,00','mg/kg'],['Cobre','77.698,50','mg/kg'],['Manganeso','155.642,50','mg/kg'],['Selenio','1.276,80','mg/kg'],['Iodo','5.016,50','mg/kg'],['Vitaminas'],['Vitamina A','12.800','KUI/kg'],['Vitamina D','2.560','KUI/kg'],['Vitamina E','86,5','KUI/kg']]},
 
  // La ficha "CONFIPESO 4" del catálogo es la del Confi 4 y vale para las dos
  // versiones: SL sin levadura y CL con levadura (Martín, 21-10-2026).
@@ -4402,6 +4402,10 @@ function garAsegurarCatalogo(){ if(!esGerente()) return; if(typeof AUTH_ON!=='un
   // Sólo si es la tabla de 11 renglones sin títulos de la v197; lo editado a mano no se toca.
   const pdc=CAT_GAR.find(c=>c.k==='TER-001');
   a.filter(x=>x.prod_key==='TER-001' && Array.isArray(x.composicion) && x.composicion.length===11 && !x.composicion.some(r=>r.tipo==='titulo') && String((x.composicion[0]||{}).nut)==='Calcio').forEach(x=>{
+    x.composicion=catGarComp(pdc.comp);
+    x.ts=new Date().toISOString(); x.pending=true; saveGarantias(a); if(typeof cloudPush==='function') cloudPush('garantia',x); });
+  // 03-12-2026: las vitaminas del Premix DC pasan a KUI/kg. Sólo si siguen en UI/kg con el valor de la v197.
+  a.filter(x=>x.prod_key==='TER-001' && Array.isArray(x.composicion) && x.composicion.some(r=>r.nut==='Vitamina A' && String(r.valor)==='12.800.000')).forEach(x=>{
     x.composicion=catGarComp(pdc.comp);
     x.ts=new Date().toISOString(); x.pending=true; saveGarantias(a); if(typeof cloudPush==='function') cloudPush('garantia',x); });
   // 28-10-2026: Martín sacó DCAD y FDN. Sólo en la tabla de 30 renglones que dejó la v150.
