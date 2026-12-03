@@ -1003,7 +1003,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 197;
+const APP_VERSION = 198;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -4195,7 +4195,7 @@ const CAT_GAR = [
  // del 30-11-2026. Es 100 % materia seca, así que MS = MN. Sin DCAD ni NNP (criterio de Martín). Micros en mg/kg (= ppm),
  // vitaminas A y D en UI/kg (kUI × 1000). Va también por nombre, por si el producto cambia de código.
  {k:'TER-001', re:/premix\s*dc\b/i, nom:'BIOINNOVA PREMIX DC - 25KG', linea:'Núcleo', peso:'25 kg',
-  comp:[['Calcio','0,08','%'],['Sodio','0,10','%'],['Azufre','13,23','%'],['Cobalto','4.179,00','mg/kg'],['Cobre','77.698,50','mg/kg'],['Manganeso','155.642,50','mg/kg'],['Selenio','1.276,80','mg/kg'],['Iodo','5.016,50','mg/kg'],['Vitamina A','12.800.000','UI/kg'],['Vitamina D','2.560.000','UI/kg'],['Vitamina E','86.500','UI/kg']]},
+  comp:[['Macrominerales'],['Calcio','0,08','%'],['Sodio','0,10','%'],['Azufre','13,23','%'],['Microminerales'],['Cobalto','4.179,00','mg/kg'],['Cobre','77.698,50','mg/kg'],['Manganeso','155.642,50','mg/kg'],['Selenio','1.276,80','mg/kg'],['Iodo','5.016,50','mg/kg'],['Vitaminas'],['Vitamina A','12.800.000','UI/kg'],['Vitamina D','2.560.000','UI/kg'],['Vitamina E','86.500','UI/kg']]},
 
  // La ficha "CONFIPESO 4" del catálogo es la del Confi 4 y vale para las dos
  // versiones: SL sin levadura y CL con levadura (Martín, 21-10-2026).
@@ -4235,6 +4235,7 @@ const CAT_GAR = [
 // y lo lleva a la columna mín/máx que ya usa el editor de garantías.
 function catGarComp(filas){
   return (filas||[]).map(([nut, valor, unidad])=>{
+    if(valor==null && unidad==null) return { nut:String(nut||'').trim(), tipo:'titulo', valor:'', unidad:'' };   // fila de título (ej. "Microminerales")
     let n=String(nut||'').trim(), tipo='—';
     const m=n.match(/\s+(Min|M[aá]x)\.?$/i);
     if(m){ n=n.slice(0, m.index).trim(); tipo=/^min/i.test(m[1])?'mín':'máx'; }
@@ -4397,6 +4398,12 @@ function garAsegurarCatalogo(){ if(!esGerente()) return; if(typeof AUTH_ON!=='un
   a.filter(x=>(x.prod_key==='BAL002'||garKeyBase(x.prod_key||'')==='BAL002') && Array.isArray(x.composicion) && x.composicion.some(r=>/^NDT/i.test(r.nut||'') && ['69,04','72,04','76,55','68,71'].includes(String(r.valor).trim()))).forEach(x=>{
     x.composicion=catGarComp(bal.comp);
     x.ts=new Date().toISOString(); x.pending=true; saveGarantias(a); if(typeof cloudPush==='function') cloudPush('garantia',x); });
+  // 03-12-2026: la ficha del Premix DC (TER-001) se separa en Macrominerales / Microminerales / Vitaminas, como el informe RLM.
+  // Sólo si es la tabla de 11 renglones sin títulos de la v197; lo editado a mano no se toca.
+  const pdc=CAT_GAR.find(c=>c.k==='TER-001');
+  a.filter(x=>x.prod_key==='TER-001' && Array.isArray(x.composicion) && x.composicion.length===11 && !x.composicion.some(r=>r.tipo==='titulo') && String((x.composicion[0]||{}).nut)==='Calcio').forEach(x=>{
+    x.composicion=catGarComp(pdc.comp);
+    x.ts=new Date().toISOString(); x.pending=true; saveGarantias(a); if(typeof cloudPush==='function') cloudPush('garantia',x); });
   // 28-10-2026: Martín sacó DCAD y FDN. Sólo en la tabla de 30 renglones que dejó la v150.
   const sinDF=r=>!/^(DCAD|FDN)$/i.test(String(r.nut||'').trim());
   a.filter(x=>(x.prod_key==='BAL002'||garKeyBase(x.prod_key||'')==='BAL002') && Array.isArray(x.composicion) && x.composicion.length===30 && x.composicion.filter(r=>!sinDF(r)).length===2).forEach(x=>{
@@ -4431,6 +4438,7 @@ function garDocCss(){ return `
   .gd th{background:#eef5ef;text-align:left;padding:7px 9px;border:1px solid #cbd5e0}
   .gd td{padding:6px 9px;border:1px solid #dde3ea}
   .gd td.v{text-align:right;font-weight:700;white-space:nowrap;width:170px}
+.gd tr.tit td{background:#f3f8f3;color:#2f7d3b;font-weight:700;font-size:.92em;padding-top:8px}
   .gd .txt{font-size:12.5px;white-space:pre-wrap;line-height:1.55}
   .gd table.densa{font-size:12px} .gd table.densa th{padding:5px 9px} .gd table.densa td{padding:3.5px 9px}
   .gd{break-inside:avoid;page-break-inside:avoid}
@@ -4442,7 +4450,7 @@ function garAjusteJs(){ return `<script>(function(){ var W=700, H=990;
   window.addEventListener('beforeprint',ajustar); })();<\/script>`; }
 function garDocInner(g,p){ const base=`${location.origin}${location.pathname.replace(/[^/]*$/,'')}logo.jpg`;
   const comp=(g.composicion||[]).filter(x=>x.nut);
-  const fila=x=>{ const tip=(x.tipo&&x.tipo!=='—')?(x.tipo+'. '):''; return `<tr><td>${esc(x.nut)}</td><td class="v">${tip}${esc(x.valor)} ${esc(x.unidad||'')}</td></tr>`; };
+  const fila=x=>{ if(x.tipo==='titulo') return `<tr class="tit"><td colspan="2">${esc(x.nut)}</td></tr>`; const tip=(x.tipo&&x.tipo!=='—')?(x.tipo+'. '):''; return `<tr><td>${esc(x.nut)}</td><td class="v">${tip}${esc(x.valor)} ${esc(x.unidad||'')}</td></tr>`; };
   const thead='<thead><tr><th>Nutriente</th><th style="text-align:right">Garantía</th></tr></thead>';
   // Una sola tabla; con muchos renglones, más apretada (Martín no quiere dos columnas).
   const tabla=`<table${comp.length>16?' class="densa"':''}>${thead}<tbody>${comp.length?comp.map(fila).join(''):'<tr><td colspan="2" style="color:#a0aec0">—</td></tr>'}</tbody></table>`;
@@ -4471,7 +4479,7 @@ function garVer(keyEnc){ const key=decodeURIComponent(keyEnc); const p=precioLis
 }
 function garAddComp(nut,val,uni,tipo){ const row=document.createElement('div'); row.className='garCompRow'; row.style.cssText='display:flex;gap:5px;margin-bottom:5px';
   row.innerHTML=`<input class="gcNut" list="garNutList" placeholder="Nutriente" autocomplete="off" value="${nut?esc(nut):''}" style="flex:1.4;min-width:0">
-    <select class="gcTipo" style="flex:0 0 60px"><option ${tipo==='mín'?'selected':''}>mín</option><option ${tipo==='máx'?'selected':''}>máx</option><option ${(!tipo||tipo==='—')?'selected':''}>—</option></select>
+    <select class="gcTipo" style="flex:0 0 60px"><option ${tipo==='mín'?'selected':''}>mín</option><option ${tipo==='máx'?'selected':''}>máx</option><option ${(!tipo||tipo==='—')?'selected':''}>—</option><option value="titulo" ${tipo==='titulo'?'selected':''}>título</option></select>
     <input class="gcVal" type="text" inputmode="decimal" placeholder="valor" value="${(val!=null&&val!=='')?esc(val):''}" style="flex:0 0 68px">
     <input class="gcUni" list="garUniList" placeholder="un." value="${uni?esc(uni):''}" autocomplete="off" style="flex:0 0 60px">
     <span onclick="this.parentNode.remove()" style="cursor:pointer;color:var(--red);align-self:center;padding:0 2px">✕</span>`;
@@ -4512,7 +4520,7 @@ function garPrint(keyEnc){ const key=decodeURIComponent(keyEnc); const p=precioL
 function garExcel(keyEnc){ const key=decodeURIComponent(keyEnc); const p=precioList().find(x=>precioKey(x)===key); const g=garantiaDe(key); if(!garTieneDatos(g)){ showToast('Sin garantía'); return; }
   const nm=(p?p.n:(g.prod_nom||'')); const comp=(g.composicion||[]).filter(x=>x.nut);
   const bd='border:.5pt solid #cbd5e0;padding:4px 7px';
-  const rows=comp.map(x=>{ const tip=(x.tipo&&x.tipo!=='—')?(x.tipo+'. '):''; return `<tr><td style="${bd}">${esc(x.nut)}</td><td style="${bd}" align="right">${esc(tip+x.valor+(x.unidad?(' '+x.unidad):''))}</td></tr>`; }).join('');
+  const rows=comp.map(x=>{ if(x.tipo==='titulo') return `<tr><td colspan="2" style="background:#f3f8f3;color:#2f7d3b;font-weight:bold;${bd}">${esc(x.nut)}</td></tr>`; const tip=(x.tipo&&x.tipo!=='—')?(x.tipo+'. '):''; return `<tr><td style="${bd}">${esc(x.nut)}</td><td style="${bd}" align="right">${esc(tip+x.valor+(x.unidad?(' '+x.unidad):''))}</td></tr>`; }).join('');
   const sec=(t,b)=>b?`<tr><td colspan="2" style="background:#eef5ef;font-weight:bold;${bd}">${esc(t)}</td></tr><tr><td colspan="2" style="${bd}">${esc(b)}</td></tr>`:'';
   const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>'+
     '<table style="border-collapse:collapse;font-family:Calibri,Arial;font-size:11pt">'+
