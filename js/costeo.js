@@ -84,13 +84,17 @@ function _markupAMargen(mk, com){ const c=(com!=null?com:(getCostCfg().comision|
 function _margenAMarkup(mg, com){ const c=(com!=null?com:(getCostCfg().comision||0));
   const d=1-(Number(mg)||0)-c; return d>0 ? (1/(d*(1+c)))-1 : 0; }
 // Margen objetivo (sobre venta neta) de un producto: override individual → default por línea
+// Margen que se le fijó a cada producto de tercero (lo arma rebuildFormulas en index.html).
+var PL_TERC_MARGEN = {};
 function margenDe(cod, nombre){ const ov=getMargenOv();
+  const kc=String(cod||'').trim().toUpperCase(); if(kc && PL_TERC_MARGEN[kc]!=null) return Number(PL_TERC_MARGEN[kc]);
   if(cod&&ov[cod]!=null) return _markupAMargen(Number(ov[cod]));   // lo guardado es markup
   const cfg=getCostCfg(); return esSalMineral(cod,nombre) ? (cfg.margen_sal!=null?cfg.margen_sal:0.1239) : cfg.margen; }
 // Costo ₲/kg de la mezcla. Incluye el secuestrante en las fórmulas que llevan
 // maíz: la Zeolítica se agrega al 0,3% POR ENCIMA del 100% y se consume de
 // verdad en la producción, así que su costo tiene que estar en el precio.
 function costoBaseFormula(f){
+  if(f && f.tercero) return Number(f.tercero.precio_kg)||0;   // producto de tercero: lo que cobra el tercero
   let base=(f.ins||[]).filter(i=>i.t==='p').reduce((a,i)=>a+(Number(i.p)/100)*insPrecio(i.c),0);
   // Secuestrante: ya NO se agrega automáticamente. Las fórmulas del Excel que llevan Zeolita (INS070) la traen como componente.
   return base; }
@@ -122,6 +126,7 @@ function bolsaKgDe(f){ const cfg=getCostCfg(); const kgB=plKgBolsa(f)||0;
 // viejas o incompletas, y cuando se usa queda anotado en `fallbacks` para poder
 // auditarlo.
 function costoProduccionKg(f){
+  if(f && f.tercero) return costoTerceroKg(f);
   const cfg=getCostCfg(), kgB=plKgBolsa(f)||0, fallbacks=[];
   const materias = costoBaseFormula(f);                         // NO se normaliza: las Z suman 100,30 a propósito
   const conMerma = materias*(1+(cfg.merma||0));                 // la merma es sólo sobre materias primas
@@ -138,6 +143,26 @@ function costoProduccionKg(f){
   const adm = subtotal*(cfg.gastos_adm||0);
   return { materias, merma:conMerma-materias, mano_obra:mano, bolsa, etiqueta:etiq,
            subtotal_produccion:subtotal, gastos_adm:adm, costo_kg:subtotal+adm, fallbacks };
+}
+// Producto de TERCERO (nos llega hecho y embolsado, a un precio "todo incluido").
+// Sólo se le suma lo que se tildó al cargarlo: bolsa, etiqueta y mano de obra van como
+// renglones de f.ins (al precio de su código, como en las fórmulas); merma y gastos
+// administrativos, como marcas. Lo que no se tildó NO se cobra: acá no hay respaldo
+// de cfg.* (sería cobrar una bolsa o una mano de obra que no existen).
+function costoTerceroKg(f){
+  const cfg=getCostCfg(), t=f.tercero||{}, kgB=plKgBolsa(f)||0;
+  const materias = Number(t.precio_kg)||0;
+  const conMerma = t.merma ? materias*(1+(cfg.merma||0)) : materias;
+  const lMano = (f.ins||[]).find(i=>i.t==='m');
+  const mano  = lMano ? (insPrecio(lMano.c)||cfg.mano_obra||0) : 0;
+  const lBolsa = (f.ins||[]).find(i=>i.t==='b' && !/etiq/i.test(i.n||''));
+  const bolsa = (lBolsa && kgB) ? insPrecio(lBolsa.c)/kgB : 0;
+  const lEtiq = (f.ins||[]).find(i=>i.t==='b' && /etiq/i.test(i.n||''));
+  const etiq  = (lEtiq && kgB) ? insPrecio(lEtiq.c)/kgB : 0;
+  const subtotal = conMerma + mano + bolsa + etiq;
+  const adm = (t.adm===false) ? 0 : subtotal*(cfg.gastos_adm||0);
+  return { materias, merma:conMerma-materias, mano_obra:mano, bolsa, etiqueta:etiq,
+           subtotal_produccion:subtotal, gastos_adm:adm, costo_kg:subtotal+adm, fallbacks:[], tercero:true };
 }
 
 // Tasa financiera total de una condición de pago (ej. crédito 90 → 3 meses × 1% = 3%).
@@ -199,7 +224,7 @@ function precioBaseKg(f, cond, margen, comPct){
   const r = precioDesdeMargen({ costoProdKg:costoProduccionKg(f).costo_kg, margen, comPct, cond });
   return r.error ? 0 : Math.round(r.precio_producto_iva_kg);
 }
-function precioProducto(f){ const kg=plKgBolsa(f); const m=margenDe(f.c, f.n); const fk=(getCostCfg().flete_kg||0);
+function precioProducto(f){ const kg=plKgBolsa(f); const m=margenDe(f.c, f.n); const fk=f.tercero?0:(getCostCfg().flete_kg||0);   // el de tercero no lleva flete en la lista
   return { c:f.c||'', n:f.n, kg, base:Math.round(costoBaseFormula(f)), p0:precioBaseKg(f,'p0',m)+fk, p30:precioBaseKg(f,'p30',m)+fk, p60:precioBaseKg(f,'p60',m)+fk, p90:precioBaseKg(f,'p90',m)+fk, calc:true }; }
 // ── Productos INACTIVOS ─────────────────────────────────────────────────────
 // Productos que dejaron de venderse. NO se borran: la fórmula sigue entera en
@@ -291,6 +316,7 @@ function desgloseCostoLinea(f, it, fleteKg, com, cond){ const cfg=getCostCfg();
                             cond:(cond||it.cond||'') });
   // Detalle de insumos al precio del momento (código, nombre, cantidad, ₲/u, ₲ total)
   const insumos=[];
+  if(f.tercero){ const cu=Math.round(Number(f.tercero.precio_kg)||0); insumos.push({c:'TERCERO',n:'Producto de tercero'+(f.tercero.proveedor?' ('+f.tercero.proveedor+')':''),cant:kg,unidad:'kg',cu,ct:Math.round(kg*cu)}); }
   (f.ins||[]).forEach(i=>{ if(i.t==='p'){ const cant=Math.round(kg*(i.p/100)*100)/100; const cu=insPrecio(i.c); insumos.push({c:i.c,n:i.n,cant,unidad:'kg',cu,ct:Math.round(cant*cu)}); } });
   const bl=(f.ins||[]).find(x=>x.t==='b'&&!/etiq/i.test(x.n||'')); if(bl){ const cu=insPrecio(bl.c); insumos.push({c:bl.c,n:bl.n,cant:bolsas,unidad:'u',cu,ct:Math.round(bolsas*cu)}); }
   const et=(f.ins||[]).find(x=>x.t==='b'&&/etiq/i.test(x.n||'')); if(et){ const cu=insPrecio(et.c); insumos.push({c:et.c,n:et.n,cant:bolsas,unidad:'u',cu,ct:Math.round(bolsas*cu)}); }

@@ -282,6 +282,7 @@ textarea{resize:vertical;min-height:66px}
     </div>
     <div id="prodCatWrap">
       <button class="btn btn-primary btn-block" id="btnNuevoProducto" style="margin-bottom:10px;display:none" onclick="productoEditor()">＋ Nuevo producto</button>
+      <button class="btn btn-sec btn-block" id="btnNuevoTercero" style="margin-bottom:10px;display:none" onclick="terceroEditor()">🧩 Nuevo producto de tercero</button>
       <button class="btn btn-sec btn-block" id="btnDesglosarNuc" style="margin-bottom:10px;display:none;font-size:12px" onclick="desglosarNucleos()">🧬 Desglosar núcleos en fórmulas</button>
       <button class="btn btn-sec btn-block" id="btnLimpiarOv" style="margin-bottom:10px;display:none;font-size:12px" onclick="limpiarOverrides()">🧹 Revisar ediciones manuales de precio</button>
       <div style="margin-bottom:10px"><input type="search" id="prodBuscar" placeholder="🔎 Buscar producto…" oninput="renderProductosCat()"></div>
@@ -898,6 +899,18 @@ const PL_FORMULAS_BASE=[
 // Fórmulas propias (agregadas desde la app) — se mezclan con las de fábrica
 function getFormulasExtra(){ return getArr('bio:formulas'); }
 function saveFormulasExtra(a){ setArr('bio:formulas',a); rebuildFormulas(); }
+// ── Productos de tercero (v195): vienen embolsados y con precio cerrado de un proveedor.
+// Nosotros solo sumamos lo que se elija (bolsa, etiqueta, mano de obra, merma, gastos adm), el margen, la comisión y el IVA. Sin flete.
+function getTerceros(){ return getArr('bio:terceros'); }
+function saveTerceros(a){ setArr('bio:terceros',a); rebuildFormulas(); }
+function terRow(t){ return { id:t.id, c:t.c||'', n:t.n||'', kg:Number(t.kg)||0, proveedor:t.proveedor||'', precio_kg:Number(t.precio_kg)||0, margen:(t.margen!=null&&t.margen!==''?Number(t.margen):null), extras:t.extras||{}, borrado:!!t.borrado, ts:t.ts||null }; }
+function rowTer(r){ let e=r.extras; if(typeof e==='string'){ try{ e=JSON.parse(e); }catch{ e={}; } } return { id:r.id, c:r.c||'', n:r.n||'', kg:Number(r.kg)||0, proveedor:r.proveedor||'', precio_kg:Number(r.precio_kg)||0, margen:(r.margen!=null?Number(r.margen):null), extras:e||{}, borrado:!!r.borrado, ts:r.ts||null, pending:false }; }
+function terAFormula(t){ const e=t.extras||{}, ins=[];
+  if(e.bolsa) ins.push({c:e.bolsa, n:'Bolsa', p:0, t:'b'});
+  if(e.etiqueta) ins.push({c:e.etiqueta, n:'Etiqueta', p:0, t:'b'});
+  if(e.mano) ins.push({c:e.mano_c||'INS019', n:'Mano de obra', p:0, t:'m'});
+  return { c:t.c||'', n:t.n||'', kg:Number(t.kg)||40, ins, custom:true, tercero:{ precio_kg:Number(t.precio_kg)||0, proveedor:t.proveedor||'', merma:!!e.merma, adm:e.adm!==false, margen:t.margen } }; }
+function esTerceroKey(k){ const f=PL_FORMULAS.find(x=>precioKey(x)===k); return !!(f&&f.tercero); }
 // ── Desglosar núcleos: reemplaza el núcleo (como ingrediente) por sus insumos propios, según la inclusión ──
 const NUCLEO_CODES=['BIO25-001','BIO25-002','BIO25-003','BIO25-004','BIO25-014'];
 let _desgloseCambios=null;
@@ -925,7 +938,10 @@ function desglosarNucleosOk(){ if(!puedeEditarFormula()) return; const cambios=_
   cerrarModal(); showToast('✓ '+cambios.length+' fórmulas desglosadas'); if(typeof renderProductosCat==='function') renderProductosCat();
 }
 let PL_FORMULAS = PL_FORMULAS_BASE.slice();
-function rebuildFormulas(){ const byKey={}; PL_FORMULAS_BASE.forEach(f=>byKey[precioKey(f)]=f); getFormulasExtra().forEach(f=>{ if(f&&(f.c||f.n)) byKey[precioKey(f)]=f; }); PL_FORMULAS = Object.values(byKey); }
+function rebuildFormulas(){ const byKey={}; PL_FORMULAS_BASE.forEach(f=>byKey[precioKey(f)]=f); getFormulasExtra().forEach(f=>{ if(f&&(f.c||f.n)) byKey[precioKey(f)]=f; });
+  // Productos de tercero: van como "fórmulas" con la marca tercero (sin materias primas). Su margen, aparte.
+  const tm={}; try{ getTerceros().filter(t=>t&&!t.borrado&&(t.c||t.n)).forEach(t=>{ const k=precioKey(t); if(byKey[k]&&!byKey[k].tercero) return; byKey[k]=terAFormula(t); if(t.margen!=null) tm[k]=Number(t.margen); }); }catch(e){} PL_TERC_MARGEN=tm;
+  PL_FORMULAS = Object.values(byKey); }
 function getCotiz(){ return getArr('bio:cotiz'); }
 function saveCotiz(a){ setArr('bio:cotiz',a); }
 function cotizDolar(){ return Number(localStorage.getItem('bio:dolar'))||6450; }
@@ -987,7 +1003,7 @@ const visitasDe   =cid=>getVisitas().filter(v=>v.cliente_id===cid);
 // Versión de la app. SUBIR JUNTO CON `CACHE` en sw.js en cada publicación.
 // Es sólo informativa (se muestra en la cabecera) y sirve para saber de un vistazo
 // si un equipo ya tomó el último cambio o quedó con una copia vieja en caché.
-const APP_VERSION = 194;
+const APP_VERSION = 195;
 try{ document.addEventListener('DOMContentLoaded', ()=>{ const v=document.getElementById('verChip'); if(v) v.textContent='v'+APP_VERSION; document.querySelectorAll('[data-ver]').forEach(e=>e.textContent=APP_VERSION); }); }catch(e){}
 const SUPABASE_URL = 'https://mnuldrgynighabwtulkf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_uAH-nT2MczSB8m9F4THmdw_T6u77exI';
@@ -1174,6 +1190,7 @@ const SYNC_DEFS = {
   cotiz:{ get:getCotiz, save:saveCotiz, table:'bio_cotiz', toRow:cotizRow, fromRow:rowCotiz, criticos:['margen','flete_kg','subtotal','comision_tipo','comision_val','cuotas'], toRowSafe:(c)=>{ const r=cotizRow(c); delete r.subtotal; delete r.flete; delete r.flete_kg; delete r.margen; delete r.comision_tipo; delete r.comision_val; delete r.lugar; delete r.cuotas; return r; } },
   insprec:{ get:getInsPrecOv, save:saveInsPrecOv, table:'bio_insprec', toRow:insprecRow, fromRow:rowInsprec },
   formula:{ get:getFormulasExtra, save:saveFormulasExtra, table:'bio_formulas', toRow:formulaRow, fromRow:rowFormula, criticos:['hist'], toRowSafe:(f)=>{ const r=formulaRow(f); delete r.hist; return r; } },
+  tercero:{ get:getTerceros, save:saveTerceros, table:'bio_terceros', toRow:terRow, fromRow:rowTer },
   ptmov:{ get:getPtMovs, save:savePtMovs, table:'bio_ptmov', toRow:ptmovRow, fromRow:rowPtmov },
   garantia:{ get:getGarantias, save:saveGarantias, table:'bio_garantias', toRow:garRow, fromRow:rowGar },
   agenda:{ get:getAgenda, save:saveAgenda, table:'bio_agenda', toRow:agRow, fromRow:rowAg, toRowSafe:(a)=>{ const r=agRow(a); delete r.estancia_id; return r; } },
@@ -2812,7 +2829,7 @@ function puedeEditarFormula(){ return esGerente() || currentRol==='supervisor'; 
 function openFormulas(){ if(!puedeVer('formulas')){ showToast('Sin permiso'); return; } showScreen('sFormulas','Formulaciones','Recetas de producción',true); const b=gs('btnNuevaFormula'); if(b) b.style.display=puedeEditarFormula()?'':'none'; renderFormulas(); }
 function renderFormulas(){
   const q=(gs('fBuscar').value||'').trim().toLowerCase();
-  let fs=PL_FORMULAS.slice().sort((a,b)=>a.n.localeCompare(b.n));
+  let fs=PL_FORMULAS.slice().filter(f=>!f.tercero).sort((a,b)=>a.n.localeCompare(b.n));
   if(q) fs=fs.filter(f=>(f.n+' '+f.c).toLowerCase().includes(q));
   gs('fCount').textContent=fs.length+' productos';
   gs('fList').innerHTML=fs.map((f)=>{ const gi=PL_FORMULAS.indexOf(f); return `<div class="li" onclick="verFormula(${gi})"><div style="min-width:0"><div class="li-t">${esc(f.n)}${f.custom?' <span style="font-size:9px;color:var(--green);border:1px solid var(--green);border-radius:6px;padding:0 4px">propio</span>':''}</div><div class="li-s">${f.c?esc(f.c)+' · ':''}${f.ins.length} insumos · ${plKgBolsa(f)} kg/bolsa</div></div><div class="li-chev">›</div></div>`; }).join('') || '<div class="empty">Sin resultados.</div>';
@@ -2914,7 +2931,7 @@ function nuevaOT(){ if(!esPlanta()){ showToast('Sin permiso'); return; }
   // El índice se captura ANTES de filtrar, así sigue apuntando bien a PL_FORMULAS
   // (el resto del módulo lo usa como PL_FORMULAS[idx]). Los inactivos no se ofrecen
   // para producir, pero la fórmula sigue existiendo para las OT viejas.
-  gs('otProducto').innerHTML='<option value="">— Elegir producto —</option>'+PL_FORMULAS.map((f,idx)=>({idx,f})).filter(x=>esActivo(precioKey(x.f))).sort((a,b)=>a.f.n.localeCompare(b.f.n)).map(x=>`<option value="${x.idx}">${esc(x.f.n)}${x.f.c?' ('+esc(x.f.c)+')':''}</option>`).join('');
+  gs('otProducto').innerHTML='<option value="">— Elegir producto —</option>'+PL_FORMULAS.map((f,idx)=>({idx,f})).filter(x=>esActivo(precioKey(x.f)) && !x.f.tercero).sort((a,b)=>a.f.n.localeCompare(b.f.n)).map(x=>`<option value="${x.idx}">${esc(x.f.n)}${x.f.c?' ('+esc(x.f.c)+')':''}</option>`).join('');
   gs('otKg').value=''; gs('otBolsas').value=''; gs('otLote').value=''; gs('otCliente').value='';
   gs('otComercial').value=(getSession()&&getSession().nombre)||'';
   gs('otFecha').value=hoy(); gs('otNum').value=otNextNum(); gs('otInsumos').innerHTML=''; gs('otTotalKg').textContent='';
@@ -3845,12 +3862,12 @@ function openProductos(){ if(!(puedeVer('formulas')||puedeVer('inventario'))){ s
 function prodSetTab(t){ _prodTab=t; const cat=t==='cat', inv=t==='inv', gar=t==='gar';
   gs('prodCatWrap').style.display=cat?'':'none'; gs('prodInvWrap').style.display=inv?'':'none'; if(gs('prodGarWrap')) gs('prodGarWrap').style.display=gar?'':'none';
   gs('prodTabCat').className='btn '+(cat?'btn-primary':'btn-sec'); gs('prodTabInv').className='btn '+(inv?'btn-primary':'btn-sec'); if(gs('prodTabGar')) gs('prodTabGar').className='btn '+(gar?'btn-primary':'btn-sec');
-  if(cat){ const b=gs('btnNuevoProducto'); if(b) b.style.display=puedeEditarFormula()?'':'none'; const bd=gs('btnDesglosarNuc'); if(bd) bd.style.display=puedeEditarFormula()?'':'none'; const bl=gs('btnLimpiarOv'); if(bl) bl.style.display=esGerente()?'':'none'; renderProductosCat(); } else if(inv) renderProductosInv(); else { const bg=gs('btnImpCatGar'); if(bg) bg.style.display=esGerente()?'':'none'; renderProductosGar(); }
+  if(cat){ const b=gs('btnNuevoProducto'); if(b) b.style.display=puedeEditarFormula()?'':'none'; const bt=gs('btnNuevoTercero'); if(bt) bt.style.display=puedeEditarFormula()?'':'none'; const bd=gs('btnDesglosarNuc'); if(bd) bd.style.display=puedeEditarFormula()?'':'none'; const bl=gs('btnLimpiarOv'); if(bl) bl.style.display=esGerente()?'':'none'; renderProductosCat(); } else if(inv) renderProductosInv(); else { const bg=gs('btnImpCatGar'); if(bg) bg.style.display=esGerente()?'':'none'; renderProductosGar(); }
 }
 function renderProductosCat(){ try{ garAsegurarCatalogo(); }catch(e){} const q=(gs('prodBuscar').value||'').trim().toLowerCase(); let ls=precioList(); if(q) ls=ls.filter(p=>((p.n||'')+' '+(p.c||'')).toLowerCase().includes(q)); if(gs('prodCount')) gs('prodCount').textContent=ls.length+' productos';
   gs('prodList').innerHTML=ls.map(p=>{ const key=precioKey(p); const st=ptStock(key); const fx=tieneFormula(p);
     const gk=garantiaDe(key); const gok=garTieneDatos(gk);
-    return `<div class="li" onclick="productoEditor('${encodeURIComponent(key)}')"><div style="min-width:0"><div class="li-t">${esc(p.n)} ${fx?'<span style="font-size:10px;color:var(--green)">fórmula</span>':'<span style="font-size:10px;color:var(--gray-400)">sin fórmula</span>'}</div><div class="li-s">${p.c?esc(p.c)+' · ':''}${p.kg||prodKgBolsa(p)}kg · Contado ${gsFmt(p.p0)}/kg</div></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><button onclick="event.stopPropagation();garVer('${encodeURIComponent(key)}')" title="Nivel de garantía" style="border:none;background:${gok?'var(--green-lt)':'var(--gray-100)'};color:${gok?'var(--green)':'var(--gray-400)'};border-radius:8px;padding:6px 9px;cursor:pointer;font-size:14px">📄</button><div style="text-align:right"><div style="font-weight:700">${st.toLocaleString('es-PY')}</div><div style="font-size:10px;color:var(--gray-400)">bolsas</div></div></div></div>`; }).join('') || '<div class="empty">Sin productos.</div>';
+    return `<div class="li" onclick="productoEditor('${encodeURIComponent(key)}')"><div style="min-width:0"><div class="li-t">${esc(p.n)} ${fx&&esTerceroKey(key)?'<span style="font-size:10px;color:#7c3aed">de tercero</span>':fx?'<span style="font-size:10px;color:var(--green)">fórmula</span>':'<span style="font-size:10px;color:var(--gray-400)">sin fórmula</span>'}</div><div class="li-s">${p.c?esc(p.c)+' · ':''}${p.kg||prodKgBolsa(p)}kg · Contado ${gsFmt(p.p0)}/kg</div></div><div style="display:flex;align-items:center;gap:8px;flex-shrink:0"><button onclick="event.stopPropagation();garVer('${encodeURIComponent(key)}')" title="Nivel de garantía" style="border:none;background:${gok?'var(--green-lt)':'var(--gray-100)'};color:${gok?'var(--green)':'var(--gray-400)'};border-radius:8px;padding:6px 9px;cursor:pointer;font-size:14px">📄</button><div style="text-align:right"><div style="font-weight:700">${st.toLocaleString('es-PY')}</div><div style="font-size:10px;color:var(--gray-400)">bolsas</div></div></div></div>`; }).join('') || '<div class="empty">Sin productos.</div>';
 }
 // ── Revisión de ediciones manuales de precio (bio_precios) ──────────────────
 // Una fila en bio_precios "pisa" al maestro producto por producto. El problema:
@@ -3920,6 +3937,7 @@ function quitarOverridesTodos(){
 }
 function _removePrecioOv(key){ const ov=getPreciosOv(); const ex=ov.find(o=>precioKey(o)===key); if(ex){ savePreciosOv(ov.filter(o=>o.id!==ex.id)); if(typeof cloudDelete==='function') cloudDelete('precio',ex.id); } }
 function productoEditor(keyEnc){ if(!puedeEditarFormula()){ showToast('Sin permiso'); return; }
+  if(keyEnc){ const _t=getTerceros().find(x=>!x.borrado&&precioKey(x)===decodeURIComponent(keyEnc)); if(_t) return terceroEditor(_t.id); }
   const key=keyEnc?decodeURIComponent(keyEnc):null;
   const p=key?precioList().find(x=>precioKey(x)===key):null;
   const fx=p?tieneFormula(p):false;
@@ -5918,6 +5936,7 @@ if(!navigator.onLine) pintarConexion();
 <script src="js/reuniones.js"></script>
 <script src="js/cartera.js"></script>
 <script src="js/plan.js"></script>
+<script src="js/tercero.js"></script>
 <script src="js/juego.js"></script>
 <script src="js/directorio.js"></script>
 <script src="js/conteo.js"></script>

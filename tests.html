@@ -363,6 +363,47 @@ test('16· el margen global es margen total / venta neta total', ()=>{
   if(Math.abs(T.margen_pct-promSimple)<0.01) throw new Error('está promediando los % de línea');
 });
 
+grupo('Producto de tercero (viene embolsado, precio cerrado)');
+// Proveedor 5.000 ₲/kg sin IVA · 40 kg/bolsa · le sumamos bolsa B1 (2.400) y etiqueta E1 (300)
+const F_TER = { c:'TER-001', n:'Premix de tercero - 40 kg', kg:40, ins:[{t:'b',c:'B1',n:'Bolsa'},{t:'b',c:'E1',n:'Etiqueta'}],
+  custom:true, tercero:{ precio_kg:5000, proveedor:'Prov X', merma:false, adm:true } };
+test('el costo es el precio del tercero + lo que se tildó + gastos adm', ()=>{
+  const c=costoProduccionKg(F_TER);
+  eq(c.materias,5000); eq(c.merma,0); eq(c.mano_obra,0); cerca(c.bolsa,60,0.001); cerca(c.etiqueta,7.5,0.001);
+  cerca(c.costo_kg,(5000+60+7.5)*1.04,0.001);
+}, '5.067,5 + 4% = 5.270,2 ₲/kg');
+test('lo que no se tildó no se cobra (sin respaldo de valores generales)', ()=>{
+  const solo={ c:'TER-002', n:'Solo', kg:40, ins:[], tercero:{ precio_kg:5000, adm:false } };
+  const c=costoProduccionKg(solo); eq(c.bolsa,0); eq(c.etiqueta,0); eq(c.mano_obra,0); eq(c.costo_kg,5000);
+});
+test('merma y mano de obra solo si se marcan', ()=>{
+  const f={ c:'TER-003', n:'Con todo', kg:40, ins:[{t:'m',c:'M1',n:'Mano de obra'}], tercero:{ precio_kg:5000, merma:true, adm:false } };
+  const c=costoProduccionKg(f); cerca(c.merma,150,0.001); eq(c.mano_obra,90); cerca(c.costo_kg,5240,0.001);
+});
+test('la lista de precios no le suma flete', ()=>{
+  const fk=CFG.flete_kg; CFG.flete_kg=300;
+  try{ const p=precioProducto(F_TER); eq(p.p0, precioBaseKg(F_TER,'p0',margenDe(F_TER.c,F_TER.n)), 'tercero sin flete');
+    const q=precioProducto(F); eq(q.p0, precioBaseKg(F,'p0',margenDe(F.c,F.n))+300, 'el propio sí lleva flete'); }
+  finally{ CFG.flete_kg=fk; }
+});
+test('margen propio del producto de tercero, con comisión e IVA', ()=>{
+  PL_TERC_MARGEN={'TER-001':0.15};
+  try{ eq(margenDe('TER-001'),0.15);
+    const C=costoProduccionKg(F_TER).costo_kg;
+    eq(precioProducto(F_TER).p0, Math.round(C/(1-0.15-0.04)*1.10));
+    const e=economiaLinea({kg:1, precioProductoIva:C/(1-0.15-0.04)*1.10, fleteKg:0, costoProdKg:C, cond:'p0'});
+    cerca(e.margen_pct,15,0.01); }
+  finally{ PL_TERC_MARGEN={}; }
+}, 'el margen pedido es el que queda');
+test('el desglose de la cotización muestra el precio del tercero y cierra', ()=>{
+  PL_FORMULAS=[F, F_TER];
+  try{ const it={ key:'TER-001', nombre:F_TER.n, kg_bolsa:40, precio_base:7000, precio_kg:7000, unidad:'kg', cantidad:400, kg:400, subtotal:2800000 };
+    const dg=desgloseCostoLinea(F_TER, it, 0, comisionDoc('pct',4), 'p0');
+    const t=(dg.insumos||[]).find(x=>x.c==='TERCERO'); if(!t) throw new Error('no aparece el renglón del tercero');
+    eq(t.ct, 400*5000); if(!(dg.costo_total>0)) throw new Error('no costea'); }
+  finally{ PL_FORMULAS=[F]; }
+});
+
 grupo('Regresión con cotizaciones reales');
 test('19· Cotización 79 (OSCAR RAMIREZ) reproduce los números', ()=>{
   const kg=32800, total=131832000, fk=214;
